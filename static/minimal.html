@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Pilot — Minimalist Mode</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    .minimal-shell {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 6rem;
+    }
+    .minimal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 2.75rem;
+    }
+    .minimal-hero {
+      text-align: center;
+      padding: 0.5rem 0 2rem;
+    }
+    .minimal-hero-num {
+      font-size: clamp(2.5rem, 6vw, 3.5rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+      margin-top: 0.35rem;
+    }
+    .minimal-bar {
+      height: 8px;
+      border-radius: 9999px;
+      background: #E9ECEF;
+      overflow: hidden;
+      display: flex;
+      max-width: 480px;
+      margin: 1.25rem auto 0;
+    }
+    .minimal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.875rem;
+    }
+    @media (min-width: 640px) {
+      .minimal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .minimal-kpi {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.1rem 1.15rem;
+    }
+    .minimal-kpi-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .minimal-kpi-val {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-top: 0.35rem;
+    }
+    .minimal-section {
+      margin-top: 1rem;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1.2rem 1.25rem;
+    }
+    .minimal-goal-row + .minimal-goal-row {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+    }
+    .minimal-emi-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem 1.25rem;
+      margin-top: 1.25rem;
+      padding: 0 0.25rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .minimal-reply {
+      margin-top: 1.25rem;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 1rem 1.2rem;
+      font-size: 0.85rem;
+    }
+    .minimal-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 1.25rem;
+      display: flex;
+      justify-content: center;
+      padding: 0 1rem;
+      pointer-events: none;
+    }
+    .minimal-dock form {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 0.45rem 0.45rem 0.45rem 0.9rem;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+    .minimal-dock input {
+      flex: 1;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 0.875rem;
+      min-width: 0;
+    }
+    .minimal-mode-link {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 0.4rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--white);
+      text-decoration: none;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .minimal-mode-link:hover {
+      background: var(--slate-100);
+      color: var(--ink);
+    }
+    .clickable-card {
+      cursor: pointer;
+      transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+    }
+    .clickable-card:hover {
+      border-color: #CBD5E1;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    }
+    .detail-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.38);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .detail-backdrop.hidden { display: none !important; }
+    .detail-modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 80vh;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.16);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: fadeIn 150ms ease-out;
+    }
+    .detail-head {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .detail-body {
+      padding: 1rem 1.25rem 1.25rem;
+      overflow-y: auto;
+      font-size: 0.84rem;
+    }
+    .detail-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .detail-row:last-child { border-bottom: 0; }
+    .detail-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1;
+    }
+    .detail-close:hover { background: var(--slate-100); color: var(--ink); }
+    .detail-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 0.1rem 0.5rem;
+      border-radius: 9999px;
+      border: 1px solid var(--line);
+      background: var(--canvas);
+      color: var(--muted);
+    }
+    .detail-pill.ok { background: var(--emerald-50); border-color: var(--emerald-200); color: var(--emerald-700); }
+    .detail-pill.warn { background: var(--amber-50); border-color: var(--amber-200); color: var(--amber-800); }
+    .detail-pill.err { background: var(--rose-50); border-color: var(--rose-200); color: var(--rose-700); }
+    .minimal-mic-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: var(--white);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .minimal-mic-btn:hover { background: var(--slate-100); color: var(--ink); }
+    .minimal-mic-status {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 4.9rem;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--rose-600);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="minimal-shell">
+    <!-- Minimal Header -->
+    <header class="minimal-header">
+      <div style="display:flex;align-items:center;gap:0.65rem;">
+        <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center font-semibold text-sm">P</div>
+        <div>
+          <div class="text-sm font-semibold tracking-tight leading-none">Pocket Pilot</div>
+          <div class="text-[11px] text-muted mt-0.5">Minimalist Mode · Prototype</div>
+        </div>
+      </div>
+      <label class="mode-switch-wrap" title="Switch between Full and Minimal view">
+        <span>Full</span>
+        <button id="mode-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle Minimal mode" class="switch-track" onclick="toggleModeSwitch()">
+          <span class="switch-knob"></span>
+        </button>
+        <span class="is-on-label">Minimal</span>
+      </label>
+    </header>
+
+    <!-- Hero Number -->
+    <section class="minimal-hero clickable-card" onclick="openDetail('settlement')" style="border-radius:16px;padding:1rem 1rem 1.75rem;" title="Click for full settlement breakdown">
+      <div id="m-month" class="text-xs font-medium uppercase tracking-wide text-muted">Net Settlement</div>
+      <div id="m-surplus" class="minimal-hero-num num text-emerald-700">+₹44,901</div>
+      <p id="m-caption" class="text-xs text-muted mt-2 num">₹1,20,000 salary − ₹75,099 total outflows</p>
+      <div class="minimal-bar" aria-label="Monthly outflow breakdown">
+        <div id="m-bar-exp" class="h-full bg-slate-800" style="width:42%"></div>
+        <div id="m-bar-emi" class="h-full bg-amber-400" style="width:19%"></div>
+        <div id="m-bar-sip" class="h-full bg-indigo-500" style="width:1%"></div>
+        <div id="m-bar-surplus" class="h-full bg-emerald-500" style="width:38%"></div>
+      </div>
+    </section>
+
+    <!-- 4 Calm KPIs -->
+    <section class="minimal-grid">
+      <div class="minimal-kpi clickable-card" onclick="openDetail('bank')" title="Click for bank & emergency fund details">
+        <div class="minimal-kpi-label">Bank Balance</div>
+        <div id="m-bank" class="minimal-kpi-val num">₹70,000</div>
+      </div>
+      <div class="minimal-kpi clickable-card" onclick="openDetail('expenses')" title="Click for all expenses">
+        <div class="minimal-kpi-label">Expenses</div>
+        <div id="m-exp" class="minimal-kpi-val num">₹51,099</div>
+      </div>
+      <div class="minimal-kpi clickable-card" onclick="openDetail('emis')" title="Click for loan & EMI schedule">
+        <div class="minimal-kpi-label">EMIs</div>
+        <div id="m-emi" class="minimal-kpi-val num">₹23,000</div>
+        <div id="m-emi-ratio" class="text-[11px] font-medium num mt-0.5 text-muted">—</div>
+      </div>
+      <div class="minimal-kpi clickable-card" onclick="openDetail('zerodha')" title="Click for Zerodha holdings & SIPs">
+        <div class="minimal-kpi-label">Zerodha</div>
+        <div id="m-zerodha" class="minimal-kpi-val num">₹0</div>
+        <div id="m-zerodha-pct" class="text-[11px] font-medium num mt-0.5 text-muted">—</div>
+      </div>
+    </section>
+
+    <!-- Goals Progress -->
+    <section class="minimal-section clickable-card" onclick="openDetail('goals')" title="Click for detailed goals">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold text-ink">Savings Goals</span>
+        <span id="m-goal-unalloc" class="text-xs text-muted num"></span>
+      </div>
+      <div id="m-goals">
+        <div class="minimal-goal-row">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-medium text-ink">Bike Accessory</span>
+            <span class="text-muted num">₹7,500 / ₹30,000 · 25%</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full bg-slate-800" style="width:25%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiet EMI Strip -->
+    <div id="m-emis" class="minimal-emi-strip num clickable-card" onclick="openDetail('emis')" title="Click for EMI details">
+      <span>Car Loan (Day 5) · <strong class="text-emerald-700 font-medium">Posted</strong></span>
+      <span>Laptop EMI (Day 25) · Upcoming</span>
+    </div>
+
+    <!-- On-demand AI reply card (hidden until asked) -->
+    <div id="m-reply" class="minimal-reply hidden fade-in prose-mini"></div>
+  </div>
+
+  <!-- Scrollable Detail Popup -->
+  <div id="detail-backdrop" class="detail-backdrop hidden" onclick="if(event.target===this) closeDetail()">
+    <div class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div class="detail-head">
+        <div>
+          <h2 id="detail-title" class="text-sm font-semibold text-ink">Details</h2>
+          <p id="detail-subtitle" class="text-xs text-muted mt-0.5"></p>
+        </div>
+        <button type="button" class="detail-close" onclick="closeDetail()" aria-label="Close">×</button>
+      </div>
+      <div id="detail-body" class="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Floating AI Command Bar -->
+  <div id="m-mic-status" class="minimal-mic-status hidden"></div>
+  <div class="minimal-dock">
+    <form id="m-form">
+      <button id="m-mic-btn" type="button" class="minimal-mic-btn" title="Voice input (en-IN)" aria-label="Voice input">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" x2="12" y1="19" y2="22"/>
+        </svg>
+      </button>
+      <input id="m-input" type="text" placeholder="Ask or speak — e.g. 'Spent 350 on coffee' or 'Plan my savings'" autocomplete="off" />
+      <button id="m-send" type="submit" class="px-4 py-2 rounded-xl bg-ink text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 transition">
+        Ask
+      </button>
+    </form>
+  </div>
+
+  <script>
+    let overviewData = null;
+
+    const fmt = (v, d = 0) => new Intl.NumberFormat('en-IN', {
+      style: 'currency', currency: 'INR', maximumFractionDigits: d, minimumFractionDigits: d
+    }).format(Number(v || 0));
+
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    function miniMd(t) {
+      return esc(t)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .split('\n').filter(Boolean).map(l => `<p>${l}</p>`).join('');
+    }
+
+    function render(data) {
+      overviewData = data;
+      const st = data.settlement;
+      const isPlus = st.net_settlement >= 0;
+      document.getElementById('m-month').textContent = `${st.month || 'Monthly'} Net Settlement`;
+      const sEl = document.getElementById('m-surplus');
+      sEl.textContent = `${isPlus ? '+' : ''}${fmt(st.net_settlement)}`;
+      sEl.className = `minimal-hero-num num ${isPlus ? 'text-emerald-700' : 'text-rose-600'}`;
+      document.getElementById('m-caption').textContent = `${fmt(st.monthly_salary)} salary − ${fmt(st.total_outflow)} total outflows`;
+
+      const denom = Math.max(st.monthly_salary, st.total_outflow, 1);
+      const upEmis = Number(st.upcoming_emis ?? st.total_emis ?? 0);
+      document.getElementById('m-bar-exp').style.width = `${(st.total_expenses / denom) * 100}%`;
+      document.getElementById('m-bar-emi').style.width = `${(upEmis / denom) * 100}%`;
+      document.getElementById('m-bar-sip').style.width = `${(st.active_monthly_sips / denom) * 100}%`;
+      document.getElementById('m-bar-surplus').style.width = `${(Math.max(0, st.net_settlement) / denom) * 100}%`;
+
+      document.getElementById('m-bank').textContent = fmt(st.bank_balance);
+      document.getElementById('m-exp').textContent = fmt(st.total_expenses);
+      document.getElementById('m-emi').textContent = fmt(st.total_emis);
+      const zs = data.zerodha?.summary || {};
+      const zInv = Number(zs.total_invested || 0);
+      const zCurr = zs.total_current !== null && zs.total_current !== undefined ? Number(zs.total_current) : null;
+      const zPnl = zs.total_pnl !== null && zs.total_pnl !== undefined ? Number(zs.total_pnl) : null;
+      const zPct = zPnl !== null && zInv > 0 ? (zPnl / zInv) * 100 : null;
+      document.getElementById('m-zerodha').textContent = fmt(zCurr ?? zInv);
+      const zPctEl = document.getElementById('m-zerodha-pct');
+      if (zPct !== null) {
+        const up = zPct >= 0;
+        zPctEl.textContent = `${up ? '▲ +' : '▼ '}${zPct.toFixed(2)}%`;
+        zPctEl.className = `text-[11px] font-medium num mt-0.5 ${up ? 'text-emerald-700' : 'text-rose-600'}`;
+      } else {
+        zPctEl.textContent = 'NAV N/A';
+        zPctEl.className = 'text-[11px] font-medium num mt-0.5 text-muted';
+      }
+
+      const goals = data.goals || [];
+      document.getElementById('m-goal-unalloc').textContent = st.active_goals_monthly > 0
+        ? `${fmt(st.unallocated_surplus)} unallocated`
+        : '';
+      const gWrap = document.getElementById('m-goals');
+      gWrap.innerHTML = goals.length ? goals.map(g => {
+        const pct = Math.min(100, Math.max(0, Number(g.progress_percent || 0)));
+        return `
+          <div class="minimal-goal-row">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-medium text-ink">${esc(g.name)}</span>
+              <span class="text-muted num">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} · ${pct}%</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full ${g.status === 'completed' ? 'bg-emerald-500' : 'bg-slate-800'}" style="width:${Math.max(2, pct)}%"></div>
+            </div>
+          </div>`;
+      }).join('') : '<div class="text-xs text-muted">No active goals yet.</div>';
+
+      const posted = new Set(st.posted_emi_ids || []);
+      const emis = data.state?.emis || [];
+      const totalEmisCount = emis.length;
+      const failedEmisCount = emis.filter(e => String(e.status || '').toLowerCase() === 'failed').length;
+      const succeededEmisCount = totalEmisCount - failedEmisCount;
+      const emiRatioEl = document.getElementById('m-emi-ratio');
+      if (totalEmisCount === 0) {
+        emiRatioEl.textContent = '0/0 EMIs';
+        emiRatioEl.className = 'text-[11px] font-medium num mt-0.5 text-muted';
+      } else {
+        const allOk = succeededEmisCount === totalEmisCount;
+        emiRatioEl.textContent = `${succeededEmisCount}/${totalEmisCount} succeeded`;
+        emiRatioEl.className = `text-[11px] font-medium num mt-0.5 ${allOk ? 'text-emerald-700' : 'text-rose-600'}`;
+      }
+      document.getElementById('m-emis').innerHTML = emis.length
+        ? emis.map(e => {
+            const isFailed = String(e.status || '').toLowerCase() === 'failed';
+            const isPaid = !isFailed && posted.has(e.id);
+            const badge = isFailed
+              ? '<strong class="text-rose-600 font-medium">Failed</strong>'
+              : (isPaid ? '<strong class="text-emerald-700 font-medium">Paid</strong>' : 'Upcoming');
+            return `<span>${esc(e.name)} (Day ${e.emi_day || 5}) · ${badge}</span>`;
+          }).join('')
+        : '<span>No active EMIs</span>';
+    }
+
+    function closeDetail() {
+      document.getElementById('detail-backdrop').classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeDetail();
+    });
+
+    function openDetail(section) {
+      if (!overviewData) return;
+      const st = overviewData.settlement || {};
+      const state = overviewData.state || {};
+      const z = overviewData.zerodha || {};
+      const zs = z.summary || {};
+      const goals = overviewData.goals || [];
+      const titleEl = document.getElementById('detail-title');
+      const subEl = document.getElementById('detail-subtitle');
+      const bodyEl = document.getElementById('detail-body');
+
+      if (section === 'settlement') {
+        titleEl.textContent = 'Net Settlement Breakdown';
+        subEl.textContent = `${st.month || ''} • Savings rate ${st.savings_rate_percent || 0}%`;
+        const isPlus = Number(st.net_settlement || 0) >= 0;
+        bodyEl.innerHTML = `
+          <div class="detail-row"><span>Monthly Salary</span><strong class="num">${fmt(st.monthly_salary, 2)}</strong></div>
+          <div class="detail-row"><span>Fixed Expenses <span class="text-xs text-muted">(incl. auto EMIs)</span></span><span class="num">${fmt(st.fixed_expenses, 2)}</span></div>
+          <div class="detail-row"><span>Variable Expenses</span><span class="num">${fmt(st.variable_expenses, 2)}</span></div>
+          <div class="detail-row"><span>Upcoming EMIs (not yet posted)</span><span class="num">${fmt(st.upcoming_emis ?? 0, 2)}</span></div>
+          <div class="detail-row"><span>Active Zerodha SIPs</span><span class="num">${fmt(st.active_monthly_sips, 2)}</span></div>
+          <div class="detail-row"><strong>Total Outflow</strong><strong class="num">${fmt(st.total_outflow, 2)}</strong></div>
+          <div class="detail-row"><strong>Net Settlement</strong><strong class="num ${isPlus ? 'text-emerald-700' : 'text-rose-600'}">${isPlus ? '+' : ''}${fmt(st.net_settlement, 2)}</strong></div>
+          <div class="detail-row"><span>Active Goals Committed</span><span class="num">${fmt(st.active_goals_monthly || 0, 2)}/mo</span></div>
+          <div class="detail-row"><span>Unallocated Free Surplus</span><strong class="num">${fmt(st.unallocated_surplus ?? st.net_settlement, 2)}</strong></div>
+        `;
+      } else if (section === 'bank') {
+        const efTarget = Number(st.total_outflow || 0) * 6;
+        const efGap = Math.max(0, efTarget - Number(st.bank_balance || 0));
+        titleEl.textContent = 'Bank Balance & Safety Buffer';
+        subEl.textContent = 'Manual entry (update anytime via Full View or AI chat)';
+        bodyEl.innerHTML = `
+          <div class="detail-row"><span>Current Bank Balance</span><strong class="num">${fmt(st.bank_balance, 2)}</strong></div>
+          <div class="detail-row"><span>Monthly Outflow (avg burn)</span><span class="num">${fmt(st.total_outflow, 2)}</span></div>
+          <div class="detail-row"><span>Recommended 6-mo Emergency Fund</span><span class="num">${fmt(efTarget, 2)}</span></div>
+          <div class="detail-row"><span>Emergency Buffer Gap</span><strong class="num ${efGap > 0 ? 'text-amber-700' : 'text-emerald-700'}">${efGap > 0 ? fmt(efGap, 2) : 'Fully funded'}</strong></div>
+          <div class="detail-row"><span>Monthly Savings Target</span><span class="num">${fmt(st.monthly_savings_target, 2)}</span></div>
+          <div class="detail-row"><span>Kite Available Cash (separate)</span><span class="num">${fmt(zs.available_cash || 0, 2)}</span></div>
+        `;
+      } else if (section === 'expenses') {
+        const expenses = state.expenses || [];
+        titleEl.textContent = `Expenses (${expenses.length})`;
+        subEl.textContent = `Total ${fmt(st.total_expenses, 2)} • Fixed ${fmt(st.fixed_expenses)} • Variable ${fmt(st.variable_expenses)}`;
+        const cats = (st.categories || []).map(c =>
+          `<div class="flex items-center justify-between text-xs py-1"><span class="text-ink font-medium">${esc(c.category)}</span><span class="num text-muted">${fmt(c.amount)} (${c.share_percent}%)</span></div>`
+        ).join('');
+        const rows = expenses.map(e => `
+          <div class="detail-row">
+            <div>
+              <div class="font-medium text-ink">${esc(e.title)} ${e.source === 'emi_auto' ? '<span class="detail-pill warn">Auto EMI</span>' : ''}</div>
+              <div class="text-xs text-muted mt-0.5 num">${esc(e.date || '')} • ${esc(e.category)} • ${esc(e.kind)}</div>
+            </div>
+            <strong class="num whitespace-nowrap">${fmt(e.amount, 2)}</strong>
+          </div>
+        `).join('');
+        bodyEl.innerHTML = `
+          ${cats ? `<div style="padding-bottom:0.75rem;margin-bottom:0.5rem;border-bottom:1px solid var(--line);">${cats}</div>` : ''}
+          ${rows || '<div class="text-xs text-muted">No expenses logged yet.</div>'}
+        `;
+      } else if (section === 'emis') {
+        const emis = state.emis || [];
+        const posted = new Set(st.posted_emi_ids || []);
+        titleEl.textContent = `Active Loans & EMIs (${emis.length})`;
+        subEl.textContent = `Assumed paid automatically on due date • Paid ${fmt(st.posted_emis || 0)} • Upcoming ${fmt(st.upcoming_emis || 0)}`;
+        bodyEl.innerHTML = emis.length ? emis.map(e => {
+          const isFailed = String(e.status || '').toLowerCase() === 'failed';
+          const isPaid = !isFailed && posted.has(e.id);
+          const pillCls = isFailed ? 'err' : (isPaid ? 'ok' : '');
+          const pillLabel = isFailed ? 'Failed' : (isPaid ? 'Paid' : 'Upcoming');
+          return `
+          <div class="detail-row">
+            <div>
+              <div class="font-medium text-ink">${esc(e.name)} <span class="detail-pill ${pillCls}">${pillLabel}</span></div>
+              <div class="text-xs text-muted mt-0.5 num">${esc(e.lender || 'Bank')} • Due day ${e.emi_day || 5} • ${e.interest_rate}% • ${e.remaining_months} mo left</div>
+              <div class="text-xs text-muted num">Remaining principal: ${fmt(e.remaining_principal)}</div>
+            </div>
+            <strong class="num whitespace-nowrap">${fmt(e.monthly_amount)}/mo</strong>
+          </div>`;
+        }).join('') : '<div class="text-xs text-muted">No active EMIs.</div>';
+      } else if (section === 'zerodha') {
+        const eq = z.equity_holdings?.items || [];
+        const mf = z.mutual_fund_holdings?.items || [];
+        const sips = z.mutual_fund_sips?.items || [];
+        const zInv = Number(zs.total_invested || 0);
+        const zPnl = zs.total_pnl;
+        const zPct = zPnl != null && zInv > 0 ? (Number(zPnl) / zInv) * 100 : null;
+        titleEl.textContent = 'Zerodha Portfolio';
+        subEl.textContent = z.synced_at_utc
+          ? `Synced ${new Date(z.synced_at_utc).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+          : 'Not synced yet';
+        const mfRows = mf.map(i => {
+          const hasNav = i.last_price !== null && i.last_price !== undefined && Number(i.last_price) > 0;
+          const pnl = Number(i.pnl || 0);
+          const inv = Number(i.invested_value || 0);
+          const pct = inv > 0 ? (pnl / inv) * 100 : 0;
+          return `
+            <div class="detail-row">
+              <div>
+                <div class="font-medium text-ink">${esc(i.fund || i.tradingsymbol)}</div>
+                <div class="text-xs text-muted num mt-0.5">${Number(i.quantity).toFixed(3)} units • Invested ${fmt(inv, 2)}${hasNav ? ` • NAV ${fmt(i.last_price, 2)}` : ''}</div>
+              </div>
+              <div class="text-right num whitespace-nowrap">
+                <div class="font-semibold">${hasNav ? fmt(i.current_value, 2) : 'N/A'}</div>
+                ${hasNav ? `<div class="text-xs ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${pnl >= 0 ? '+' : ''}${fmt(pnl, 2)} (${pnl >= 0 ? '+' : ''}${pct.toFixed(2)}%)</div>` : ''}
+              </div>
+            </div>`;
+        }).join('');
+        const eqRows = eq.map(i => {
+          const inv = Number(i.invested_value || 0);
+          const pnl = Number(i.pnl || 0);
+          const pct = inv > 0 ? (pnl / inv) * 100 : 0;
+          return `
+          <div class="detail-row">
+            <div>
+              <div class="font-medium text-ink">${esc(i.tradingsymbol)}</div>
+              <div class="text-xs text-muted num">${i.quantity} qty • Avg ${fmt(i.average_price, 2)} • LTP ${fmt(i.last_price, 2)}</div>
+            </div>
+            <div class="text-right num whitespace-nowrap">
+              <strong class="${pnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${pnl >= 0 ? '+' : ''}${fmt(pnl, 2)}</strong>
+              <div class="text-xs ${pnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${pnl >= 0 ? '+' : ''}${pct.toFixed(2)}%</div>
+            </div>
+          </div>`;
+        }).join('');
+        const sipRows = sips.map(sp => `
+          <div class="detail-row">
+            <div>
+              <div class="font-medium text-ink">${esc(sp.fund || sp.tradingsymbol)}</div>
+              <div class="text-xs text-muted num">${esc(sp.frequency || '')} • ${esc(sp.status || '')}</div>
+            </div>
+            <strong class="num whitespace-nowrap">${fmt(sp.instalment_amount)}/mo</strong>
+          </div>
+        `).join('');
+        bodyEl.innerHTML = `
+          <div class="detail-row"><span>Total Invested</span><strong class="num">${fmt(zInv, 2)}</strong></div>
+          <div class="detail-row"><span>Current Value</span><strong class="num">${zs.total_current != null ? fmt(zs.total_current, 2) : 'N/A'}</strong></div>
+          <div class="detail-row"><span>Total P&amp;L</span><strong class="num ${zPnl != null && zPnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${zPnl != null ? `${zPnl >= 0 ? '+' : ''}${fmt(zPnl, 2)}${zPct != null ? ` (${zPnl >= 0 ? '+' : ''}${zPct.toFixed(2)}%)` : ''}` : 'N/A'}</strong></div>
+          <div class="detail-row"><span>Available Cash</span><span class="num">${fmt(zs.available_cash || 0, 2)}</span></div>
+          ${eq.length ? `<div class="text-xs font-semibold text-muted uppercase mt-3 mb-1">Equity Holdings</div>${eqRows}` : ''}
+          <div class="text-xs font-semibold text-muted uppercase mt-3 mb-1">Mutual Funds (Coin)</div>
+          ${mfRows || '<div class="text-xs text-muted">No mutual funds found.</div>'}
+          ${sips.length ? `<div class="text-xs font-semibold text-muted uppercase mt-3 mb-1">SIPs</div>${sipRows}` : ''}
+        `;
+      } else if (section === 'goals') {
+        titleEl.textContent = `Savings Goals (${goals.length})`;
+        subEl.textContent = st.active_plan_name ? `Active plan: ${st.active_plan_name}` : `${fmt(st.active_goals_monthly || 0)}/mo committed • ${fmt(st.unallocated_surplus ?? 0)} unallocated`;
+        bodyEl.innerHTML = goals.length ? goals.map(g => {
+          const pct = Math.min(100, Math.max(0, Number(g.progress_percent || 0)));
+          return `
+            <div style="padding:0.75rem 0;border-bottom:1px solid var(--line);">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-medium text-ink">${esc(g.name)} <span class="detail-pill ${g.status === 'completed' ? 'ok' : ''}">${esc(g.status)}</span></div>
+                <strong class="num text-xs">${fmt(g.monthly_contribution)}/mo</strong>
+              </div>
+              <div class="text-xs text-muted num mt-1">${fmt(g.saved_amount)} saved of ${fmt(g.target_amount)} (${pct}%)${g.estimated_months_left ? ` • ~${g.estimated_months_left} mo left` : ''}</div>
+              <div class="text-xs text-muted mt-0.5">${esc(g.vehicle || '')}${g.notes ? ` • ${esc(g.notes)}` : ''}</div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden mt-2">
+                <div class="h-full rounded-full ${g.status === 'completed' ? 'bg-emerald-500' : 'bg-slate-800'}" style="width:${Math.max(2, pct)}%"></div>
+              </div>
+            </div>`;
+        }).join('') : '<div class="text-xs text-muted">No savings goals yet.</div>';
+      }
+
+      document.getElementById('detail-backdrop').classList.remove('hidden');
+    }
+
+    async function load() {
+      try {
+        const r = await fetch('/api/overview');
+        if (r.ok) render(await r.json());
+      } catch (_) {
+        // Keeps static preview values if opened standalone without server
+      }
+    }
+
+    document.getElementById('m-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('m-input');
+      const btn = document.getElementById('m-send');
+      const replyEl = document.getElementById('m-reply');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      btn.disabled = true;
+      replyEl.classList.remove('hidden');
+      replyEl.innerHTML = '<span class="text-muted text-xs">Thinking...</span>';
+
+      try {
+        const r = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg }),
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          replyEl.innerHTML = `<span class="text-rose-600 text-xs">${esc(data.detail || 'Request failed')}</span>`;
+        } else {
+          const tools = (data.tool_calls || []).map(t => `<code>${esc(t.name)}</code>`).join(' ');
+          replyEl.innerHTML = `${tools ? `<div class="mb-2 text-xs text-muted">${tools}</div>` : ''}${miniMd(data.reply)}`;
+          if (data.state_updated && data.overview) render(data.overview);
+        }
+        input.value = '';
+      } catch (err) {
+        replyEl.innerHTML = `<span class="text-rose-600 text-xs">${esc(err.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Voice input via Web Speech API (zero-cost, browser-native)
+    const mMicBtn = document.getElementById('m-mic-btn');
+    const mMicStatus = document.getElementById('m-mic-status');
+    const mInput = document.getElementById('m-input');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let mRec = null;
+    let mListening = false;
+    let mBaseText = '';
+
+    function setMinimalMic(listening, text = '') {
+      mListening = listening;
+      mMicBtn.classList.toggle('mic-recording', listening);
+      if (text) {
+        mMicStatus.textContent = text;
+        mMicStatus.classList.remove('hidden');
+      } else {
+        mMicStatus.textContent = '';
+        mMicStatus.classList.add('hidden');
+      }
+    }
+
+    if (!SpeechRec) {
+      mMicBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      mMicBtn.title = 'Voice input requires Chrome, Edge, or Safari';
+      mMicBtn.addEventListener('click', () => {
+        setMinimalMic(false, 'Voice input requires Chrome, Edge, or Safari.');
+        setTimeout(() => setMinimalMic(false, ''), 3500);
+      });
+    } else {
+      mRec = new SpeechRec();
+      mRec.lang = 'en-IN';
+      mRec.interimResults = true;
+      mRec.continuous = false;
+
+      mRec.onstart = () => {
+        mBaseText = mInput.value.trim();
+        setMinimalMic(true, 'Listening... speak now (click mic to stop)');
+      };
+      mRec.onresult = (event) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+        mInput.value = [mBaseText, transcript.trim()].filter(Boolean).join(' ');
+      };
+      mRec.onerror = (event) => {
+        const msg = event.error === 'not-allowed'
+          ? 'Microphone permission denied. Allow mic access in browser settings.'
+          : `Voice input error: ${event.error}`;
+        setMinimalMic(false, msg);
+        setTimeout(() => setMinimalMic(false, ''), 4000);
+      };
+      mRec.onend = () => {
+        if (mListening) {
+          setMinimalMic(false, '');
+          mInput.focus();
+        }
+      };
+      mMicBtn.addEventListener('click', () => {
+        if (mListening) {
+          mRec.stop();
+          setMinimalMic(false, '');
+        } else {
+          try { mRec.start(); } catch (_) { setMinimalMic(false, 'Could not start microphone.'); }
+        }
+      });
+    }
+
+    function toggleModeSwitch() {
+      const btn = document.getElementById('mode-switch');
+      if (btn) btn.setAttribute('aria-checked', 'false');
+      document.body.classList.add('page-leaving');
+      setTimeout(() => { window.location.href = '/'; }, 220);
+    }
+
+    // Smooth arrival transition
+    document.body.classList.add('page-arrive');
+
+    load();
+  </script>
+</body>
+</html>

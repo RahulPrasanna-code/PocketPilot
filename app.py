@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Lightweight FastAPI backend for the personal expense, EMI, Zerodha & AI agent web app."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from pydantic import BaseModel, Field
+
+from agent import SYSTEM_PROMPT, build_agent, run_turn_with_trace
+from storage import (
+    EXPENSE_CATEGORIES,
+    add_emi_item,
+    add_expense_item,
+    add_goal_item,
+    apply_savings_plan,
+    calculate_settlement,
+    contribute_to_goal_item,
+    delete_emi_item,
+    delete_expense_item,
+    delete_goal_item,
+    get_undo_history_summary,
+    list_goals,
+    load_state,
+    propose_savings_plans,
+    reset_mock_state,
+    sync_due_emis_for_month,
+    undo_last_state_change,
+    update_salary_settings,
+)
+from zerodha import DEFAULT_SNAPSHOT_PATH, enrich_snapshot_with_amfi, load_cached_snapshot
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_INDEX = BASE_DIR / "static" / "index.html"
+STATIC_MINIMAL = BASE_DIR / "static" / "minimal.html"
+
+app = FastAPI(title="Pocket Pilot — Personal Finance & Zerodha Assistant", version="0.1.0")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+# Lazy-initialized single-session agent state (fine for lightweight local trial)
+_agent_bundle: Optional[tuple] = None
+_chat_history: List[BaseMessage] = [SystemMessage(content=SYSTEM_PROMPT)]
+
+
+def _get_agent() -> tuple:
+    global _agent_bundle
+    if _agent_bundle is None:
+        _agent_bundle = build_agent()
+    return _agent_bundle
+
+
+def _build_overview() -> Dict[str, Any]:
+    auto_posted = sync_due_emis_for_month()
+    state = load_state()
+    zerodha_snapshot = load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+    settlement = calculate_settlement(state, zerodha_snapshot)
+    return {
+        "settlement": settlement,
+        "state": state,
+        "categories": EXPENSE_CATEGORIES,
+        "zerodha": zerodha_snapshot,
+        "goals": list_goals(),
+        "proposed_plans": propose_savings_plans(state, zerodha_snapshot),
+        "undo_history": get_undo_history_summary(limit=5),
+        "auto_posted_emis": auto_posted,
+    }
+
+
+class SalaryUpdate(BaseModel):
+    monthly_salary: Optional[float] = Field(default=None, ge=0)
+    bank_balance: Optional[float] = None
+    monthly_savings_target: Optional[float] = Field(default=None, ge=0)
+    month: Optional[str] = None
+
+
+class ExpenseCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+    amount: float = Field(..., gt=0)
+    category: str = "Other"
+    kind: str = "variable"
+    date: Optional[str] = None
+
+
+class EmiCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    monthly_amount: float = Field(..., gt=0)
+    emi_day: int = Field(default=5, ge=1, le=31)
+    lender: str = ""
+    interest_rate: float = Field(default=0.0, ge=0, le=100)
+    remaining_months: int = Field(default=12, ge=0, le=600)
+    remaining_principal: float = Field(default=0.0, ge=0)
+
+
+class GoalCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    target_amount: float = Field(..., gt=0)
+    target_months: int = Field(default=6, ge=1, le=360)
+    saved_amount: float = Field(default=0.0, ge=0)
+    monthly_contribution: Optional[float] = Field(default=None, ge=0)
+    priority: str = "medium"
+    risk_preference: str = "low"
+    vehicle: str = ""
+    notes: str = ""
+
+
+class GoalContribute(BaseModel):
+    amount: float = Field(..., gt=0)
+
+
+class PlanApplyRequest(BaseModel):
+    plan_name: str = Field(..., min_length=1, max_length=120)
+    allocations: List[Dict[str, Any]] = Field(..., min_length=1)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=4000)
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(STATIC_INDEX)
+
+
+@app.get("/minimal", include_in_schema=False)
+def minimal_view() -> FileResponse:
+    return FileResponse(STATIC_MINIMAL)
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Response:
+    return Response(status_code=204)
+
+
+@app.get("/api/overview")
+def get_overview() -> Dict[str, Any]:
+    return _build_overview()
+
+
+@app.post("/api/salary")
+def save_salary(payload: SalaryUpdate) -> Dict[str, Any]:
+    update_salary_settings(
+        monthly_salary=payload.monthly_salary,
+        bank_balance=payload.bank_balance,
+        monthly_savings_target=payload.monthly_savings_target,
+        month=payload.month,
+    )
+    return _build_overview()
+
+
+@app.post("/api/expenses")
+def create_expense(payload: ExpenseCreate) -> Dict[str, Any]:
+    item = add_expense_item(
+        title=payload.title,
+        amount=payload.amount,
+        category=payload.category,
+        kind=payload.kind,
+        date=payload.date,
+    )
+    return {"item": item, "overview": _build_overview()}
+
+
+@app.delete("/api/expenses/{expense_id}")
+def remove_expense(expense_id: str) -> Dict[str, Any]:
+    if not delete_expense_item(expense_id):
+        raise HTTPException(status_code=404, detail="Expense not found")
+    return _build_overview()
+
+
+@app.post("/api/emis")
+def create_emi(payload: EmiCreate) -> Dict[str, Any]:
+    item = add_emi_item(
+        name=payload.name,
+        monthly_amount=payload.monthly_amount,
+        emi_day=payload.emi_day,
+        lender=payload.lender,
+        interest_rate=payload.interest_rate,
+        remaining_months=payload.remaining_months,
+        remaining_principal=payload.remaining_principal,
+    )
+    return {"item": item, "overview": _build_overview()}
+
+
+@app.delete("/api/emis/{emi_id}")
+def remove_emi(emi_id: str) -> Dict[str, Any]:
+    if not delete_emi_item(emi_id):
+        raise HTTPException(status_code=404, detail="EMI not found")
+    return _build_overview()
+
+
+@app.post("/api/goals")
+def create_goal(payload: GoalCreate) -> Dict[str, Any]:
+    goal = add_goal_item(
+        name=payload.name,
+        target_amount=payload.target_amount,
+        target_months=payload.target_months,
+        saved_amount=payload.saved_amount,
+        monthly_contribution=payload.monthly_contribution,
+        priority=payload.priority,
+        risk_preference=payload.risk_preference,
+        vehicle=payload.vehicle,
+        notes=payload.notes,
+    )
+    return {"goal": goal, "overview": _build_overview()}
+
+
+@app.post("/api/goals/{goal_id}/contribute")
+def contribute_goal(goal_id: str, payload: GoalContribute) -> Dict[str, Any]:
+    result = contribute_to_goal_item(goal_id, payload.amount)
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return {"result": result, "overview": _build_overview()}
+
+
+@app.delete("/api/goals/{goal_id}")
+def remove_goal(goal_id: str) -> Dict[str, Any]:
+    if not delete_goal_item(goal_id):
+        raise HTTPException(status_code=404, detail="Goal not found")
+    return _build_overview()
+
+
+@app.get("/api/goals/plans")
+def get_savings_plans() -> Dict[str, Any]:
+    return propose_savings_plans()
+
+
+@app.post("/api/goals/apply-plan")
+def apply_plan_endpoint(payload: PlanApplyRequest) -> Dict[str, Any]:
+    result = apply_savings_plan(payload.plan_name, payload.allocations)
+    return {"result": result, "overview": _build_overview()}
+
+
+@app.post("/api/reset-mock")
+def reset_mock() -> Dict[str, Any]:
+    reset_mock_state()
+    return _build_overview()
+
+
+@app.post("/api/undo")
+def undo_last() -> Dict[str, Any]:
+    result = undo_last_state_change()
+    if result is None:
+        raise HTTPException(status_code=400, detail="Nothing to undo.")
+    return {"undone": result, "overview": _build_overview()}
+
+
+@app.post("/api/zerodha/refresh-navs")
+def refresh_zerodha_navs() -> Dict[str, Any]:
+    import json
+
+    snapshot = load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+    if not snapshot:
+        raise HTTPException(
+            status_code=404,
+            detail="No Zerodha snapshot found. Run `python3 sync_zerodha.py` first.",
+        )
+    try:
+        updated_snapshot, count = enrich_snapshot_with_amfi(snapshot)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AMFI NAV fetch failed: {exc}")
+
+    tmp = DEFAULT_SNAPSHOT_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(updated_snapshot, indent=2), encoding="utf-8")
+    tmp.replace(DEFAULT_SNAPSHOT_PATH)
+    return {"updated_count": count, "overview": _build_overview()}
+
+
+@app.post("/api/chat/reset")
+def reset_chat() -> Dict[str, Any]:
+    global _chat_history
+    _chat_history = [SystemMessage(content=SYSTEM_PROMPT)]
+    return {"ok": True}
+
+
+@app.post("/api/chat")
+def chat(payload: ChatRequest) -> Dict[str, Any]:
+    try:
+        llm_with_tools, tool_map, model_name = _get_agent()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Agent configuration error: {exc}")
+
+    _chat_history.append(HumanMessage(content=payload.message.strip()))
+    try:
+        reply, tool_calls, state_updated = run_turn_with_trace(
+            llm_with_tools,
+            tool_map,
+            _chat_history,
+            verbose=False,
+        )
+    except Exception as exc:
+        # Remove the failed user message so history stays clean
+        _chat_history.pop()
+        raise HTTPException(status_code=500, detail=str(exc))
+
+    return {
+        "reply": reply,
+        "tool_calls": tool_calls,
+        "state_updated": state_updated,
+        "model": model_name,
+        "overview": _build_overview() if state_updated else None,
+    }

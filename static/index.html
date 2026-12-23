@@ -1,0 +1,1340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Pilot — Personal Finance & Zerodha Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body class="min-h-screen antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Sidebar -->
+    <aside class="lg:w-64 lg:shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-line flex flex-col">
+      <div class="px-5 py-4 lg:py-6 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <div class="text-sm font-semibold tracking-tight leading-none">Pocket Pilot</div>
+            <div class="text-[11px] text-muted mt-0.5">Personal Finance Agent</div>
+          </div>
+        </div>
+        <span class="lg:hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Mock + Live</span>
+      </div>
+
+      <nav class="px-3 pb-3 lg:pb-0 flex lg:flex-col gap-1 overflow-x-auto">
+        <button data-tab="overview" class="nav-btn active flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview
+        </button>
+        <button data-tab="expenses" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
+          <i data-lucide="receipt" class="w-4 h-4"></i> Expenses &amp; EMIs
+        </button>
+        <button data-tab="goals" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
+          <i data-lucide="target" class="w-4 h-4"></i> Goals
+        </button>
+        <button data-tab="zerodha" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
+          <i data-lucide="trending-up" class="w-4 h-4"></i> Zerodha
+        </button>
+        <button data-tab="agent" class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> AI Agent
+        </button>
+      </nav>
+
+      <div class="hidden lg:block mt-auto p-4 border-t border-line space-y-2.5">
+        <div class="rounded-xl bg-canvas p-3 border border-line">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-medium text-muted uppercase tracking-wide">Zerodha Sync</span>
+            <span id="sidebar-sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          </div>
+          <div id="sidebar-sync-time" class="text-xs text-ink font-medium mt-1 num">—</div>
+          <div class="text-[11px] text-muted mt-1">Run <code>sync_zerodha.py</code> to refresh</div>
+        </div>
+        <button id="reset-mock-btn" class="w-full text-xs text-muted hover:text-ink py-1.5 rounded-lg hover:bg-canvas transition">
+          Reset sample mock data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 min-w-0">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-20 bg-canvas/90 backdrop-blur border-b border-line px-5 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <h1 id="page-title" class="text-lg font-semibold tracking-tight">Overview</h1>
+          <p id="page-subtitle" class="text-xs text-muted">Monthly settlement, spends, EMIs &amp; Zerodha portfolio</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="mode-switch-wrap" title="Switch between Full and Minimal view">
+            <span class="is-on-label">Full</span>
+            <button id="mode-switch" type="button" role="switch" aria-checked="false" aria-label="Toggle Minimal mode" class="switch-track" onclick="toggleModeSwitch()">
+              <span class="switch-knob"></span>
+            </button>
+            <span>Minimal</span>
+          </label>
+          <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-white border border-line text-muted">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            Mock cashflow • Real Zerodha
+          </span>
+          <button id="open-salary-modal" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ink text-white text-xs font-medium hover:bg-slate-800 transition">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            Edit Salary
+          </button>
+        </div>
+      </header>
+
+      <div class="p-5 lg:p-8 max-w-6xl mx-auto">
+        <!-- OVERVIEW TAB -->
+        <section id="tab-overview" class="space-y-6 fade-in">
+          <!-- Hero Settlement Card -->
+          <div class="card p-6 lg:p-7">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-5">
+              <div>
+                <div class="flex items-center gap-2 mb-2">
+                  <span id="settlement-badge" class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Plus month
+                  </span>
+                  <span id="settlement-month" class="text-xs text-muted font-medium">—</span>
+                </div>
+                <div class="text-xs text-muted font-medium uppercase tracking-wide">Monthly Net Settlement</div>
+                <div id="settlement-amount" class="text-4xl lg:text-[42px] font-bold tracking-tight num mt-1">₹0</div>
+                <p id="settlement-caption" class="text-sm text-muted mt-1.5">
+                  Salary minus expenses, active EMIs, and Zerodha SIPs.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2.5">
+                <button onclick="openTab('expenses')" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-line text-sm font-medium text-ink hover:bg-canvas transition">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Log Expense
+                </button>
+                <button onclick="askAgentPreset('Am I plus or minus this month? Based on my monthly settlement, EMIs, bank balance, and Zerodha portfolio, create a curated investment plan for my surplus.')" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 transition">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Create Investment Plan
+                </button>
+              </div>
+            </div>
+
+            <!-- Allocation Bar -->
+            <div class="mt-7">
+              <div class="flex items-center justify-between text-xs text-muted mb-2">
+                <span>Monthly salary outflow breakdown</span>
+                <span id="bar-summary" class="num font-medium text-ink">—</span>
+              </div>
+              <div class="h-3 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                <div id="bar-expenses" class="h-full bg-slate-800 transition-all duration-300" style="width: 0%" title="Expenses"></div>
+                <div id="bar-emis" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%" title="EMIs"></div>
+                <div id="bar-sips" class="h-full bg-indigo-500 transition-all duration-300" style="width: 0%" title="Active SIPs"></div>
+                <div id="bar-surplus" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%" title="Surplus"></div>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>Expenses <strong id="legend-expenses" class="text-ink num">₹0</strong></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Upcoming EMIs <strong id="legend-emis" class="text-ink num">₹0</strong></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Zerodha SIPs <strong id="legend-sips" class="text-ink num">₹0</strong></span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Surplus <strong id="legend-surplus" class="text-ink num">₹0</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5">
+              <div class="flex items-center justify-between text-muted">
+                <span class="text-xs font-medium">Monthly Salary</span>
+                <i data-lucide="banknote" class="w-4 h-4"></i>
+              </div>
+              <div id="kpi-salary" class="text-2xl font-bold tracking-tight num mt-2">₹0</div>
+              <div id="kpi-bank" class="text-xs text-muted mt-1 num">Bank bal: ₹0</div>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center justify-between text-muted">
+                <span class="text-xs font-medium">Monthly Spends</span>
+                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+              </div>
+              <div id="kpi-expenses" class="text-2xl font-bold tracking-tight num mt-2">₹0</div>
+              <div id="kpi-expenses-split" class="text-xs text-muted mt-1 num">Fixed ₹0 • Var ₹0</div>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center justify-between text-muted">
+                <span class="text-xs font-medium">Active EMIs</span>
+                <i data-lucide="landmark" class="w-4 h-4"></i>
+              </div>
+              <div id="kpi-emis" class="text-2xl font-bold tracking-tight num mt-2">₹0</div>
+              <div id="kpi-emis-count" class="text-xs text-muted mt-1">0 active loans</div>
+            </div>
+            <div class="card p-5">
+              <div class="flex items-center justify-between text-muted">
+                <span class="text-xs font-medium">Zerodha Invested</span>
+                <i data-lucide="pie-chart" class="w-4 h-4"></i>
+              </div>
+              <div id="kpi-zerodha" class="text-2xl font-bold tracking-tight num mt-2">₹0</div>
+              <div id="kpi-zerodha-sub" class="text-xs text-muted mt-1 num">Cash: ₹0</div>
+            </div>
+          </div>
+
+          <!-- Two-column breakdown -->
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <div class="card p-6 lg:col-span-3">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold">Spending by Category</h2>
+                <button onclick="openTab('expenses')" class="text-xs font-medium text-muted hover:text-ink">Manage →</button>
+              </div>
+              <div id="category-bars" class="space-y-3.5"></div>
+            </div>
+            <div class="card p-6 lg:col-span-2">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold">Quick AI Prompts</h2>
+                <i data-lucide="sparkles" class="w-4 h-4 text-muted"></i>
+              </div>
+              <div class="space-y-2.5">
+                <button onclick="askAgentPreset('Give me a concise breakdown of my monthly settlement and whether I am on track for my savings target.')" class="w-full text-left p-3 rounded-xl border border-line hover:bg-canvas transition text-sm">
+                  <div class="font-medium">Monthly check-in</div>
+                  <div class="text-xs text-muted mt-0.5">Are you plus or minus vs your target?</div>
+                </button>
+                <button onclick="askAgentPreset('Review my loans and EMIs — should I prepay any loan or invest my surplus instead?')" class="w-full text-left p-3 rounded-xl border border-line hover:bg-canvas transition text-sm">
+                  <div class="font-medium">Prepay EMI vs Invest</div>
+                  <div class="text-xs text-muted mt-0.5">Compare interest rates against surplus</div>
+                </button>
+                <button onclick="askAgentPreset('Show my Zerodha portfolio summary, cash available, and best performing holdings.')" class="w-full text-left p-3 rounded-xl border border-line hover:bg-canvas transition text-sm">
+                  <div class="font-medium">Zerodha snapshot</div>
+                  <div class="text-xs text-muted mt-0.5">Check holdings, SIPs &amp; returns</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- EXPENSES & EMIS TAB -->
+        <section id="tab-expenses" class="hidden space-y-6 fade-in">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Add Expense Card -->
+            <div class="card p-6">
+              <h2 class="text-sm font-semibold mb-4">Add Expense</h2>
+              <form id="expense-form" class="space-y-3.5">
+                <div>
+                  <label class="text-xs font-medium text-muted">Description</label>
+                  <input name="title" required placeholder="e.g. Groceries, Dinner" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Amount (₹)</label>
+                    <input name="amount" type="number" step="0.01" min="1" required placeholder="1200" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Type</label>
+                    <select name="kind" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm bg-white focus:outline-none focus:ring-2 focus:ring-ink/10">
+                      <option value="variable">Variable</option>
+                      <option value="fixed">Fixed</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Category</label>
+                    <select id="expense-category-select" name="category" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm bg-white focus:outline-none focus:ring-2 focus:ring-ink/10"></select>
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Date</label>
+                    <input name="date" type="date" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 transition">
+                  Add Expense
+                </button>
+              </form>
+            </div>
+
+            <!-- Expense List -->
+            <div class="card p-6 lg:col-span-2">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold">Monthly Expenses</h2>
+                <span id="expenses-total-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-canvas border border-line num">₹0</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="text-left text-xs text-muted border-b border-line">
+                      <th class="pb-2.5 font-medium">Item</th>
+                      <th class="pb-2.5 font-medium">Category</th>
+                      <th class="pb-2.5 font-medium">Type</th>
+                      <th class="pb-2.5 font-medium text-right">Amount</th>
+                      <th class="pb-2.5 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="expenses-tbody" class="divide-y divide-line"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- EMIs Section -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6">
+              <h2 class="text-sm font-semibold mb-4">Add Loan / EMI</h2>
+              <form id="emi-form" class="space-y-3.5">
+                <div>
+                  <label class="text-xs font-medium text-muted">Loan Name</label>
+                  <input name="name" required placeholder="e.g. Home Loan EMI" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Monthly EMI (₹)</label>
+                    <input name="monthly_amount" type="number" step="0.01" min="1" required placeholder="15000" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Interest %</label>
+                    <input name="interest_rate" type="number" step="0.1" min="0" placeholder="8.5" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">EMI Day (1–31)</label>
+                    <input name="emi_day" type="number" min="1" max="31" required value="5" placeholder="5" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Months Left</label>
+                    <input name="remaining_months" type="number" min="0" placeholder="24" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Lender</label>
+                    <input name="lender" placeholder="HDFC Bank" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Remaining Principal (₹)</label>
+                    <input name="remaining_principal" type="number" step="0.01" min="0" placeholder="320000" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 transition">
+                  Add EMI
+                </button>
+              </form>
+            </div>
+
+            <div class="card p-6 lg:col-span-2">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold">Active Loans &amp; EMIs</h2>
+                <span id="emis-total-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 num">₹0/mo</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                  <thead>
+                    <tr class="text-left text-xs text-muted border-b border-line">
+                      <th class="pb-2.5 font-medium">Loan</th>
+                      <th class="pb-2.5 font-medium">Due Day</th>
+                      <th class="pb-2.5 font-medium">Rate</th>
+                      <th class="pb-2.5 font-medium">Tenure</th>
+                      <th class="pb-2.5 font-medium text-right">Principal Left</th>
+                      <th class="pb-2.5 font-medium text-right">Monthly EMI</th>
+                      <th class="pb-2.5 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="emis-tbody" class="divide-y divide-line"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- GOALS TAB -->
+        <section id="tab-goals" class="hidden space-y-6 fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Active Goals</div>
+              <div id="g-count" class="text-2xl font-bold num mt-1.5">0</div>
+              <div id="g-active-plan" class="text-xs text-muted mt-1">No plan applied yet</div>
+            </div>
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Monthly Goal Commitment</div>
+              <div id="g-monthly-total" class="text-2xl font-bold num mt-1.5">₹0</div>
+              <div class="text-xs text-muted mt-1">Reserved from monthly surplus</div>
+            </div>
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Unallocated Surplus</div>
+              <div id="g-unallocated" class="text-2xl font-bold num mt-1.5">₹0</div>
+              <div id="g-surplus-note" class="text-xs text-muted mt-1 num">After active goals</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-6">
+              <h2 class="text-sm font-semibold mb-4">Add Savings Goal</h2>
+              <form id="goal-form" class="space-y-3.5">
+                <div>
+                  <label class="text-xs font-medium text-muted">Goal Name</label>
+                  <input name="name" required placeholder="e.g. Emergency Fund, Trip" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Target (₹)</label>
+                    <input name="target_amount" type="number" step="0.01" min="1" required placeholder="50000" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Timeline (months)</label>
+                    <input name="target_months" type="number" min="1" required value="6" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Already Saved (₹)</label>
+                    <input name="saved_amount" type="number" step="0.01" min="0" value="0" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Risk Comfort</label>
+                    <select name="risk_preference" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm bg-white focus:outline-none focus:ring-2 focus:ring-ink/10">
+                      <option value="low">Low (RD/FD)</option>
+                      <option value="moderate">Moderate (Debt/Hybrid)</option>
+                      <option value="high">High (Equity/Index)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-muted">Priority</label>
+                    <select name="priority" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm bg-white focus:outline-none focus:ring-2 focus:ring-ink/10">
+                      <option value="high">High</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="low">Low</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-muted">Monthly (optional ₹)</label>
+                    <input name="monthly_contribution" type="number" step="0.01" min="0" placeholder="Auto" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 transition">
+                  Add Goal
+                </button>
+              </form>
+            </div>
+
+            <div class="card p-6 lg:col-span-2">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold">Your Savings Goals</h2>
+                <button onclick="askAgentPreset('Help me plan my whole savings and investments. Ask me the right questions if anything is missing, and propose Conservative, Balanced, and Growth plans so I can accept one or give a custom split.')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-line text-xs font-medium text-ink hover:bg-canvas transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Plan with AI
+                </button>
+              </div>
+              <div id="goals-list" class="space-y-3.5"></div>
+            </div>
+          </div>
+
+          <div class="card p-6">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-sm font-semibold">Proposed Monthly Savings Plans</h2>
+                <p id="plans-subtitle" class="text-xs text-muted mt-0.5">Choose a plan to apply directly into your goal tracker, or customize in AI Agent chat.</p>
+              </div>
+              <button onclick="askAgentPreset('I want to customize my own savings plan instead of the presets. Ask me the right questions so we can finalize a custom split.')" class="text-xs font-medium text-ink hover:underline">
+                Customize in AI Chat →
+              </button>
+            </div>
+            <div id="plans-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- ZERODHA TAB -->
+        <section id="tab-zerodha" class="hidden space-y-6 fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Total Invested</div>
+              <div id="z-invested" class="text-2xl font-bold num mt-1.5">₹0</div>
+              <div id="z-counts" class="text-xs text-muted mt-1">—</div>
+            </div>
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Current Value</div>
+              <div id="z-current" class="text-2xl font-bold num mt-1.5">₹0</div>
+              <div id="z-synced" class="text-xs text-muted mt-1 num">—</div>
+            </div>
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Total P&amp;L</div>
+              <div id="z-pnl" class="text-2xl font-bold num mt-1.5">₹0</div>
+              <div id="z-pnl-pct" class="text-xs font-medium text-muted mt-1 num">—</div>
+            </div>
+            <div class="card p-5">
+              <div class="text-xs font-medium text-muted">Available Cash</div>
+              <div id="z-cash" class="text-2xl font-bold num mt-1.5">₹0</div>
+              <div id="z-sips" class="text-xs text-muted mt-1 num">SIPs: ₹0/mo</div>
+            </div>
+          </div>
+
+          <div class="card p-6">
+            <h2 class="text-sm font-semibold mb-4">Equity Holdings</h2>
+            <div id="z-equity-container"></div>
+          </div>
+
+          <div class="card p-6">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-sm font-semibold">Mutual Fund Holdings (Coin)</h2>
+                <p id="z-mf-status" class="text-[11px] text-muted mt-0.5">Live NAVs via AMFI public feed</p>
+              </div>
+              <button id="refresh-navs-btn" onclick="refreshAmfiNavs()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-line text-xs font-medium text-ink hover:bg-canvas transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh NAVs
+              </button>
+            </div>
+            <div id="z-mf-container"></div>
+          </div>
+        </section>
+
+        <!-- AI AGENT TAB -->
+        <section id="tab-agent" class="hidden fade-in">
+          <div class="card flex flex-col" style="height: calc(100vh - 150px); min-height: 520px;">
+            <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-semibold leading-none">Pocket Pilot Assistant</div>
+                  <div class="text-[11px] text-muted mt-0.5">LangChain + Gemini • Tool-calling enabled</div>
+                </div>
+              </div>
+              <button id="reset-chat-btn" class="text-xs text-muted hover:text-ink px-2.5 py-1.5 rounded-lg border border-line hover:bg-canvas transition">
+                New chat
+              </button>
+            </div>
+
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-5 space-y-4">
+              <div class="flex gap-3">
+                <div class="w-7 h-7 rounded-lg bg-slate-100 text-ink flex items-center justify-center shrink-0 mt-0.5">
+                  <i data-lucide="bot" class="w-4 h-4"></i>
+                </div>
+                <div class="bg-canvas border border-line rounded-2xl rounded-tl-md px-4 py-3 text-sm max-w-2xl">
+                  Ask me about your monthly settlement, expenses, EMIs, or your live Zerodha portfolio. I can also log expenses (e.g. <em>"I spent 450 on coffee"</em>) and create a curated investment plan for your surplus.
+                </div>
+              </div>
+            </div>
+
+            <div class="px-5 pt-2.5 pb-2 border-t border-line flex gap-2 overflow-x-auto">
+              <button onclick="askAgentPreset('Help me plan my whole savings. Ask me the right questions if needed and propose Conservative, Balanced, and Growth plans I can accept or customize.')" class="text-xs px-3 py-1.5 rounded-full bg-canvas border border-line hover:border-slate-300 whitespace-nowrap transition">
+                Plan my savings
+              </button>
+              <button onclick="askAgentPreset('Am I plus or minus this month? Show the exact breakdown.')" class="text-xs px-3 py-1.5 rounded-full bg-canvas border border-line hover:border-slate-300 whitespace-nowrap transition">
+                Am I plus or minus?
+              </button>
+              <button onclick="askAgentPreset('Create a curated monthly investment plan using my surplus and Zerodha portfolio.')" class="text-xs px-3 py-1.5 rounded-full bg-canvas border border-line hover:border-slate-300 whitespace-nowrap transition">
+                Build investment plan
+              </button>
+              <button onclick="askAgentPreset('Which Zerodha holding is performing best?')" class="text-xs px-3 py-1.5 rounded-full bg-canvas border border-line hover:border-slate-300 whitespace-nowrap transition">
+                Best holding
+              </button>
+              <button onclick="askAgentPreset('Log an expense of 350 for Coffee under Food & Dining')" class="text-xs px-3 py-1.5 rounded-full bg-canvas border border-line hover:border-slate-300 whitespace-nowrap transition">
+                Log ₹350 coffee
+              </button>
+            </div>
+
+            <form id="chat-form" class="p-4 pt-2 flex items-center gap-2">
+              <button id="mic-btn" type="button" title="Voice input (en-IN)" aria-label="Voice input" class="p-2.5 rounded-xl border border-line bg-white text-muted hover:text-ink hover:bg-canvas transition shrink-0 flex items-center justify-center">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+              <input id="chat-input" type="text" placeholder="Ask or speak about your budget, EMIs, or Zerodha portfolio..." class="flex-1 px-4 py-2.5 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" autocomplete="off" />
+              <button id="chat-send-btn" type="submit" class="px-4 py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 disabled:opacity-50 transition inline-flex items-center gap-1.5 shrink-0">
+                Send <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+            </form>
+            <div id="mic-status" class="hidden px-5 pb-2.5 -mt-1 text-[11px] text-rose-600 font-medium"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Salary Modal -->
+  <div id="salary-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="card w-full max-w-md p-6 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-semibold">Edit Monthly Salary &amp; Balance</h3>
+        <button id="close-salary-modal" class="text-muted hover:text-ink p-1 rounded-lg">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="salary-form" class="space-y-4">
+        <div>
+          <label class="text-xs font-medium text-muted">Month</label>
+          <input name="month" type="month" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-muted">Monthly Take-Home Salary (₹)</label>
+          <input name="monthly_salary" type="number" step="0.01" min="0" required class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-muted">Current Bank Balance (₹)</label>
+          <input name="bank_balance" type="number" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-muted">Monthly Savings Target (₹)</label>
+          <input name="monthly_savings_target" type="number" step="0.01" min="0" class="mt-1 w-full px-3 py-2 rounded-xl border border-line text-sm num focus:outline-none focus:ring-2 focus:ring-ink/10" />
+        </div>
+        <div class="flex gap-2.5 pt-1">
+          <button type="button" id="cancel-salary-modal" class="flex-1 py-2.5 rounded-xl border border-line text-sm font-medium hover:bg-canvas transition">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 transition">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentData = null;
+
+    const TAB_META = {
+      overview: ['Overview', 'Monthly settlement, spends, EMIs & Zerodha portfolio'],
+      expenses: ['Expenses & EMIs', 'Track fixed & variable spends and active loans'],
+      goals: ['Savings Goals', 'Track targets, progress & accept or customize monthly plans'],
+      zerodha: ['Zerodha Portfolio', 'Read-only holdings, mutual funds & active SIPs'],
+      agent: ['AI Agent', 'Ask Gemini about your cashflow, EMIs & investments'],
+    };
+
+    function fmtINR(val, decimals = 0) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return 'N/A';
+      return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: decimals,
+        minimumFractionDigits: decimals,
+      }).format(Number(val));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderMiniMarkdown(text) {
+      const safe = escapeHtml(text);
+      const lines = safe.split('\n');
+      let html = '';
+      let inList = null;
+
+      const formatInline = (s) => s
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) {
+          if (inList) { html += `</${inList}>`; inList = null; }
+          continue;
+        }
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+          if (inList) { html += `</${inList}>`; inList = null; }
+          html += '<hr />';
+          continue;
+        }
+        const headingMatch = line.match(/^(#{1,4})\s+(.+)/);
+        if (headingMatch) {
+          if (inList) { html += `</${inList}>`; inList = null; }
+          const level = headingMatch[1].length;
+          html += `<h${level}>${formatInline(headingMatch[2])}</h${level}>`;
+          continue;
+        }
+        const ulMatch = line.match(/^[-*]\s+(.+)/);
+        const olMatch = line.match(/^\d+\.\s+(.+)/);
+        if (ulMatch) {
+          if (inList !== 'ul') {
+            if (inList) html += `</${inList}>`;
+            html += '<ul>'; inList = 'ul';
+          }
+          html += `<li>${formatInline(ulMatch[1])}</li>`;
+        } else if (olMatch) {
+          if (inList !== 'ol') {
+            if (inList) html += `</${inList}>`;
+            html += '<ol>'; inList = 'ol';
+          }
+          html += `<li>${formatInline(olMatch[1])}</li>`;
+        } else {
+          if (inList) { html += `</${inList}>`; inList = null; }
+          html += `<p>${formatInline(line)}</p>`;
+        }
+      }
+      if (inList) html += `</${inList}>`;
+      return html;
+    }
+
+    function renderIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function openTab(tabName) {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      Object.keys(TAB_META).forEach(k => {
+        document.getElementById(`tab-${k}`).classList.toggle('hidden', k !== tabName);
+      });
+      document.getElementById('page-title').textContent = TAB_META[tabName][0];
+      document.getElementById('page-subtitle').textContent = TAB_META[tabName][1];
+      renderIcons();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => openTab(btn.dataset.tab));
+    });
+
+    function renderOverview(data) {
+      currentData = data;
+      const st = data.settlement;
+      const state = data.state;
+      const z = data.zerodha;
+
+      // Sidebar sync info
+      const syncEl = document.getElementById('sidebar-sync-time');
+      const syncDot = document.getElementById('sidebar-sync-dot');
+      if (z && z.synced_at_utc) {
+        const dt = new Date(z.synced_at_utc);
+        syncEl.textContent = dt.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+        syncDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else {
+        syncEl.textContent = 'Not synced yet';
+        syncDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+
+      // Hero Settlement
+      const isPlus = st.net_settlement >= 0;
+      const badge = document.getElementById('settlement-badge');
+      badge.textContent = isPlus ? 'Plus month • Investable surplus' : 'Minus month • Deficit';
+      badge.className = isPlus
+        ? 'inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : 'inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+
+      document.getElementById('settlement-month').textContent = st.month || '';
+      const amtEl = document.getElementById('settlement-amount');
+      amtEl.textContent = (isPlus ? '+' : '') + fmtINR(st.net_settlement);
+      amtEl.className = `text-4xl lg:text-[42px] font-bold tracking-tight num mt-1 ${isPlus ? 'text-emerald-700' : 'text-rose-600'}`;
+
+      const targetGap = st.net_settlement - st.monthly_savings_target;
+      const goalNote = st.active_goals_monthly > 0
+        ? ` • Goals committed: ${fmtINR(st.active_goals_monthly)}/mo (${fmtINR(st.unallocated_surplus)} unallocated).`
+        : '';
+      document.getElementById('settlement-caption').textContent = isPlus
+        ? `${fmtINR(Math.abs(targetGap))} ${targetGap >= 0 ? 'above' : 'below'} your ${fmtINR(st.monthly_savings_target)} savings target${goalNote}`
+        : `Outflows exceed salary by ${fmtINR(Math.abs(st.net_settlement))}. Consider trimming variable spends before adding investments.`;
+
+      // Allocation bar (posted EMIs are already inside total_expenses; upcoming EMIs sit in the amber segment)
+      const denom = Math.max(st.monthly_salary, st.total_outflow, 1);
+      const upcomingEmis = Number(st.upcoming_emis ?? st.total_emis ?? 0);
+      document.getElementById('bar-expenses').style.width = `${(st.total_expenses / denom) * 100}%`;
+      document.getElementById('bar-emis').style.width = `${(upcomingEmis / denom) * 100}%`;
+      document.getElementById('bar-sips').style.width = `${(st.active_monthly_sips / denom) * 100}%`;
+      document.getElementById('bar-surplus').style.width = `${(Math.max(0, st.net_settlement) / denom) * 100}%`;
+      document.getElementById('bar-summary').textContent = `${fmtINR(st.total_outflow)} outflow of ${fmtINR(st.monthly_salary)}`;
+
+      document.getElementById('legend-expenses').textContent = fmtINR(st.total_expenses);
+      document.getElementById('legend-emis').textContent = fmtINR(upcomingEmis);
+      document.getElementById('legend-sips').textContent = fmtINR(st.active_monthly_sips);
+      document.getElementById('legend-surplus').textContent = fmtINR(Math.max(0, st.net_settlement));
+
+      // KPIs
+      document.getElementById('kpi-salary').textContent = fmtINR(st.monthly_salary);
+      document.getElementById('kpi-bank').textContent = `Bank bal: ${fmtINR(st.bank_balance)}`;
+      document.getElementById('kpi-expenses').textContent = fmtINR(st.total_expenses);
+      document.getElementById('kpi-expenses-split').textContent = st.posted_emis > 0
+        ? `Incl. ${fmtINR(st.posted_emis)} auto EMI${st.upcoming_emis > 0 ? '' : 's'}`
+        : `Fixed ${fmtINR(st.fixed_expenses)} • Var ${fmtINR(st.variable_expenses)}`;
+      document.getElementById('kpi-emis').textContent = fmtINR(st.total_emis);
+      document.getElementById('kpi-emis-count').textContent = st.posted_emis > 0
+        ? `Posted ${fmtINR(st.posted_emis)} • Left ${fmtINR(upcomingEmis)}`
+        : `${(state.emis || []).length} active loan${(state.emis || []).length === 1 ? '' : 's'}`;
+
+      const zs = (z && z.summary) || {};
+      const hasTotalCurrent = zs.total_current !== null && zs.total_current !== undefined;
+      document.getElementById('kpi-zerodha').textContent = fmtINR(hasTotalCurrent ? zs.total_current : (zs.total_invested || 0));
+      document.getElementById('kpi-zerodha-sub').textContent = hasTotalCurrent && zs.total_pnl !== null && zs.total_pnl !== undefined
+        ? `P&L: ${zs.total_pnl >= 0 ? '+' : ''}${fmtINR(zs.total_pnl, 2)} • Cash: ${fmtINR(zs.available_cash || 0)}`
+        : `Cash: ${fmtINR(zs.available_cash || 0)}`;
+
+      // Category bars
+      const catEl = document.getElementById('category-bars');
+      if (!st.categories.length) {
+        catEl.innerHTML = '<div class="text-sm text-muted py-4">No expenses logged yet.</div>';
+      } else {
+        catEl.innerHTML = st.categories.map(c => `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-medium text-ink">${escapeHtml(c.category)}</span>
+              <span class="num text-muted"><strong class="text-ink">${fmtINR(c.amount)}</strong> (${c.share_percent}%)</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-slate-800" style="width: ${Math.max(2, c.share_percent)}%"></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Populate category dropdown
+      const catSel = document.getElementById('expense-category-select');
+      const prevCat = catSel.value;
+      catSel.innerHTML = (data.categories || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if (prevCat) catSel.value = prevCat;
+
+      // Expenses table
+      document.getElementById('expenses-total-pill').textContent = fmtINR(st.total_expenses);
+      const expBody = document.getElementById('expenses-tbody');
+      if (!(state.expenses || []).length) {
+        expBody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-muted text-sm">No expenses yet.</td></tr>';
+      } else {
+        expBody.innerHTML = state.expenses.map(e => {
+          const isAutoEmi = e.source === 'emi_auto';
+          return `
+          <tr class="hover:bg-canvas/70 transition">
+            <td class="py-3 pr-3">
+              <div class="font-medium text-ink flex items-center gap-1.5 flex-wrap">
+                <span>${escapeHtml(e.title)}</span>
+                ${isAutoEmi ? '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">Auto EMI</span>' : ''}
+              </div>
+              <div class="text-[11px] text-muted num">${escapeHtml(e.date || '')}${e.note ? ` • ${escapeHtml(e.note)}` : ''}</div>
+            </td>
+            <td class="py-3 pr-3"><span class="text-xs px-2 py-0.5 rounded-full bg-canvas border border-line">${escapeHtml(e.category)}</span></td>
+            <td class="py-3 pr-3"><span class="text-xs capitalize text-muted">${escapeHtml(e.kind)}</span></td>
+            <td class="py-3 text-right font-semibold num">${fmtINR(e.amount)}</td>
+            <td class="py-3 text-right">
+              <button onclick="deleteExpense('${escapeHtml(e.id)}')" class="text-muted hover:text-rose-600 p-1 rounded-lg transition" title="Delete">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+      // EMIs table
+      const postedEmiIds = new Set(st.posted_emi_ids || []);
+      document.getElementById('emis-total-pill').textContent = `${fmtINR(st.total_emis)}/mo`;
+      const emiBody = document.getElementById('emis-tbody');
+      if (!(state.emis || []).length) {
+        emiBody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-muted text-sm">No active EMIs 🎉</td></tr>';
+      } else {
+        emiBody.innerHTML = state.emis.map(e => {
+          const isPosted = postedEmiIds.has(e.id);
+          const day = e.emi_day || 5;
+          return `
+          <tr class="hover:bg-canvas/70 transition">
+            <td class="py-3 pr-3">
+              <div class="font-medium text-ink">${escapeHtml(e.name)}</div>
+              <div class="text-[11px] text-muted">${escapeHtml(e.lender || 'Bank')}</div>
+            </td>
+            <td class="py-3 pr-3">
+              <div class="text-xs font-medium text-ink num">Day ${day}</div>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${isPosted ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-canvas text-muted border border-line'}">${isPosted ? 'Posted' : 'Upcoming'}</span>
+            </td>
+            <td class="py-3 pr-3"><span class="text-xs font-medium px-2 py-0.5 rounded-full ${e.interest_rate > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'} num">${e.interest_rate}%</span></td>
+            <td class="py-3 pr-3 text-xs text-muted num">${e.remaining_months} mo left</td>
+            <td class="py-3 pr-3 text-right text-muted num">${fmtINR(e.remaining_principal)}</td>
+            <td class="py-3 text-right font-semibold num">${fmtINR(e.monthly_amount)}</td>
+            <td class="py-3 text-right">
+              <button onclick="deleteEmi('${escapeHtml(e.id)}')" class="text-muted hover:text-rose-600 p-1 rounded-lg transition" title="Delete">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+      // Goals tab
+      const goals = data.goals || [];
+      const activeGoals = goals.filter(g => g.status === 'active');
+      document.getElementById('g-count').textContent = String(activeGoals.length);
+      document.getElementById('g-active-plan').textContent = st.active_plan_name
+        ? `Active plan: ${st.active_plan_name}`
+        : `${goals.length} total goal${goals.length === 1 ? '' : 's'}`;
+      document.getElementById('g-monthly-total').textContent = fmtINR(st.active_goals_monthly || 0);
+      const unallocEl = document.getElementById('g-unallocated');
+      const unalloc = Number(st.unallocated_surplus || 0);
+      unallocEl.textContent = (unalloc >= 0 ? '+' : '') + fmtINR(unalloc);
+      unallocEl.className = `text-2xl font-bold num mt-1.5 ${unalloc >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+      document.getElementById('g-surplus-note').textContent = `Out of ${fmtINR(st.net_settlement)} net settlement`;
+
+      const goalsList = document.getElementById('goals-list');
+      if (!goals.length) {
+        goalsList.innerHTML = '<div class="text-sm text-muted py-4">No savings goals yet. Add one on the left or ask the AI Agent to propose a plan!</div>';
+      } else {
+        goalsList.innerHTML = goals.map(g => {
+          const pct = Math.min(100, Math.max(0, Number(g.progress_percent || 0)));
+          const isDone = g.status === 'completed';
+          return `
+          <div class="p-4 rounded-xl border border-line bg-canvas/70">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-sm text-ink">${escapeHtml(g.name)}</span>
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-white text-muted border border-line'}">${isDone ? 'Completed' : escapeHtml(g.priority || 'medium')}</span>
+                  <span class="text-[11px] text-muted">${escapeHtml(g.vehicle || '')}</span>
+                </div>
+                <div class="text-xs text-muted mt-1 num">
+                  <strong class="text-ink">${fmtINR(g.saved_amount)}</strong> saved of ${fmtINR(g.target_amount)} (${pct}%)
+                  ${g.estimated_months_left ? ` • ~${g.estimated_months_left} mo left at ${fmtINR(g.monthly_contribution)}/mo` : ` • ${fmtINR(g.monthly_contribution)}/mo`}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isDone ? '' : `<button onclick="contributeGoal('${escapeHtml(g.id)}', '${escapeHtml(g.name)}')" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-white border border-line hover:bg-canvas transition">+ Deposit</button>`}
+                <button onclick="deleteGoal('${escapeHtml(g.id)}')" class="text-muted hover:text-rose-600 p-1 rounded-lg transition" title="Delete goal">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden mt-3">
+              <div class="h-full rounded-full ${isDone ? 'bg-emerald-500' : 'bg-slate-800'}" style="width: ${Math.max(2, pct)}%"></div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+
+      // Proposed plans grid
+      const planData = data.proposed_plans || {};
+      const plansGrid = document.getElementById('plans-grid');
+      if (!planData.plans || !planData.plans.length) {
+        plansGrid.innerHTML = `<div class="text-sm text-muted py-3">${escapeHtml(planData.message || 'No surplus available for a plan right now.')}</div>`;
+      } else {
+        document.getElementById('plans-subtitle').textContent = `Based on ${fmtINR(planData.investable_surplus)} monthly surplus • 6-month emergency target: ${fmtINR(planData.emergency_target_6m)}`;
+        plansGrid.innerHTML = planData.plans.map((p, idx) => `
+          <div class="p-4 rounded-xl border border-line bg-white flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-semibold text-sm text-ink">${escapeHtml(p.name)}</div>
+                ${p.id === 'balanced' ? '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Recommended</span>' : ''}
+              </div>
+              <p class="text-xs text-muted mt-1">${escapeHtml(p.tagline)}</p>
+              <div class="mt-3 space-y-2">
+                ${(p.allocations || []).map(a => `
+                  <div class="flex items-start justify-between gap-2 text-xs">
+                    <div>
+                      <div class="font-medium text-ink">${escapeHtml(a.label)}</div>
+                      <div class="text-[11px] text-muted">${escapeHtml(a.vehicle || '')}</div>
+                    </div>
+                    <div class="font-semibold num text-ink whitespace-nowrap">${fmtINR(a.amount)}/mo</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <button onclick="applyPlanByIndex(${idx})" class="w-full py-2 rounded-xl ${p.id === 'balanced' ? 'bg-ink text-white hover:bg-slate-800' : 'bg-white border border-line text-ink hover:bg-canvas'} text-xs font-medium transition">
+              Accept ${escapeHtml(p.name)} Plan
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // Zerodha tab
+      const zInvested = Number(zs.total_invested || 0);
+      const zHasCurrent = zs.total_current !== null && zs.total_current !== undefined;
+      const zCurrent = zHasCurrent ? Number(zs.total_current) : null;
+      const zPnl = zs.total_pnl !== null && zs.total_pnl !== undefined ? Number(zs.total_pnl) : null;
+      const zPnlPct = zPnl !== null && zInvested > 0 ? (zPnl / zInvested) * 100 : null;
+
+      document.getElementById('z-invested').textContent = fmtINR(zInvested, 2);
+      document.getElementById('z-counts').textContent = `${(z?.equity_holdings?.count || 0)} stocks • ${(z?.mutual_fund_holdings?.count || 0)} mutual funds`;
+      document.getElementById('z-current').textContent = zCurrent !== null ? fmtINR(zCurrent, 2) : 'N/A';
+      document.getElementById('z-synced').textContent = z?.synced_at_utc
+        ? `Synced ${new Date(z.synced_at_utc).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+        : 'Not synced';
+
+      const zPnlEl = document.getElementById('z-pnl');
+      const zPnlPctEl = document.getElementById('z-pnl-pct');
+      if (zPnl !== null) {
+        const up = zPnl >= 0;
+        zPnlEl.textContent = `${up ? '+' : ''}${fmtINR(zPnl, 2)}`;
+        zPnlEl.className = `text-2xl font-bold num mt-1.5 ${up ? 'text-emerald-700' : 'text-rose-600'}`;
+        zPnlPctEl.textContent = zPnlPct !== null ? `${up ? '+' : ''}${zPnlPct.toFixed(2)}% overall` : '—';
+        zPnlPctEl.className = `text-xs font-medium mt-1 num ${up ? 'text-emerald-700' : 'text-rose-600'}`;
+      } else {
+        zPnlEl.textContent = 'N/A';
+        zPnlEl.className = 'text-2xl font-bold num mt-1.5 text-muted';
+        zPnlPctEl.textContent = 'Missing NAV data';
+        zPnlPctEl.className = 'text-xs font-medium mt-1 text-muted';
+      }
+
+      document.getElementById('z-cash').textContent = fmtINR(zs.available_cash || 0, 2);
+      document.getElementById('z-sips').textContent = `Active SIPs: ${fmtINR(zs.active_monthly_sip_total || 0)}/mo`;
+
+      const eqItems = z?.equity_holdings?.items || [];
+      document.getElementById('z-equity-container').innerHTML = eqItems.length
+        ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-muted border-b border-line"><th class="pb-2">Symbol</th><th class="pb-2 text-right">Qty</th><th class="pb-2 text-right">Avg</th><th class="pb-2 text-right">LTP</th><th class="pb-2 text-right">P&L</th></tr></thead><tbody class="divide-y divide-line">${
+            eqItems.map(i => `<tr><td class="py-2.5 font-medium">${escapeHtml(i.tradingsymbol)}</td><td class="py-2.5 text-right num">${i.quantity}</td><td class="py-2.5 text-right num">${fmtINR(i.average_price, 2)}</td><td class="py-2.5 text-right num">${fmtINR(i.last_price, 2)}</td><td class="py-2.5 text-right font-semibold num ${i.pnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtINR(i.pnl, 2)}</td></tr>`).join('')
+          }</tbody></table></div>`
+        : '<div class="text-sm text-muted py-4">No direct equity holdings in your synced Zerodha account yet.</div>';
+
+      const mfItems = z?.mutual_fund_holdings?.items || [];
+      document.getElementById('z-mf-container').innerHTML = mfItems.length
+        ? `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-xs text-muted border-b border-line"><th class="pb-2">Fund / ISIN</th><th class="pb-2 text-right">Units</th><th class="pb-2 text-right">Invested</th><th class="pb-2 text-right">NAV</th><th class="pb-2 text-right">Current</th><th class="pb-2 text-right">P&L</th></tr></thead><tbody class="divide-y divide-line">${
+            mfItems.map(i => {
+              const hasNav = i.last_price !== null && i.last_price !== undefined && Number(i.last_price) > 0;
+              const pnl = Number(i.pnl || 0);
+              const inv = Number(i.invested_value || 0);
+              const pnlPct = inv > 0 ? ((pnl / inv) * 100).toFixed(2) : '0.00';
+              return `<tr><td class="py-2.5 pr-3"><div class="font-medium">${escapeHtml(i.fund || i.tradingsymbol)}</div><div class="text-[11px] text-muted">${escapeHtml(i.tradingsymbol || '')}${i.nav_date ? ` • NAV ${escapeHtml(i.nav_date)}` : ''}</div></td><td class="py-2.5 pr-3 text-right num">${Number(i.quantity).toFixed(3)}</td><td class="py-2.5 pr-3 text-right num">${fmtINR(i.invested_value, 2)}</td><td class="py-2.5 pr-3 text-right">${hasNav ? `<span class="num font-medium">${fmtINR(i.last_price, 2)}</span>` : '<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">NAV N/A</span>'}</td><td class="py-2.5 pr-3 text-right font-medium num">${hasNav ? fmtINR(i.current_value, 2) : '—'}</td><td class="py-2.5 text-right font-semibold num ${hasNav ? (pnl >= 0 ? 'text-emerald-700' : 'text-rose-600') : 'text-muted'}">${hasNav ? `${pnl >= 0 ? '+' : ''}${fmtINR(pnl, 2)}<div class="text-[11px] font-medium">${pnl >= 0 ? '+' : ''}${pnlPct}%</div>` : '—'}</td></tr>`;
+            }).join('')
+          }</tbody></table></div>`
+        : '<div class="text-sm text-muted py-4">No mutual fund holdings found.</div>';
+
+      renderIcons();
+    }
+
+    async function refreshAmfiNavs() {
+      const btn = document.getElementById('refresh-navs-btn');
+      const status = document.getElementById('z-mf-status');
+      btn.disabled = true;
+      status.textContent = 'Fetching latest NAVs from AMFI...';
+      try {
+        const res = await fetch('/api/zerodha/refresh-navs', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          status.textContent = data.detail || 'Failed to refresh NAVs.';
+        } else {
+          renderOverview(data.overview);
+          status.textContent = `Updated ${data.updated_count} mutual fund(s) from AMFI.`;
+        }
+      } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function fetchOverview() {
+      const res = await fetch('/api/overview');
+      const data = await res.json();
+      renderOverview(data);
+    }
+
+    async function deleteExpense(id) {
+      const res = await fetch(`/api/expenses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) renderOverview(await res.json());
+    }
+
+    async function deleteEmi(id) {
+      const res = await fetch(`/api/emis/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) renderOverview(await res.json());
+    }
+
+    async function deleteGoal(id) {
+      const res = await fetch(`/api/goals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (res.ok) renderOverview(await res.json());
+    }
+
+    async function contributeGoal(id, name) {
+      const raw = window.prompt(`Add deposit (₹) toward "${name}":`, '1000');
+      if (!raw) return;
+      const amount = Number(raw);
+      if (!amount || amount <= 0) return;
+      const res = await fetch(`/api/goals/${encodeURIComponent(id)}/contribute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderOverview(data.overview);
+      }
+    }
+
+    async function applyPlanByIndex(idx) {
+      const plans = currentData?.proposed_plans?.plans || [];
+      const plan = plans[idx];
+      if (!plan) return;
+      const res = await fetch('/api/goals/apply-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_name: plan.name, allocations: plan.allocations }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderOverview(data.overview);
+      }
+    }
+
+    document.getElementById('goal-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const monthlyRaw = fd.get('monthly_contribution');
+      const payload = {
+        name: fd.get('name'),
+        target_amount: Number(fd.get('target_amount')),
+        target_months: Number(fd.get('target_months') || 6),
+        saved_amount: Number(fd.get('saved_amount') || 0),
+        monthly_contribution: monthlyRaw ? Number(monthlyRaw) : null,
+        priority: fd.get('priority') || 'medium',
+        risk_preference: fd.get('risk_preference') || 'low',
+      };
+      const res = await fetch('/api/goals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderOverview(data.overview);
+        e.target.reset();
+      }
+    });
+
+    document.getElementById('expense-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        title: fd.get('title'),
+        amount: Number(fd.get('amount')),
+        category: fd.get('category'),
+        kind: fd.get('kind'),
+        date: fd.get('date') || undefined,
+      };
+      const res = await fetch('/api/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderOverview(data.overview);
+        e.target.reset();
+      }
+    });
+
+    document.getElementById('emi-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        name: fd.get('name'),
+        monthly_amount: Number(fd.get('monthly_amount')),
+        emi_day: Number(fd.get('emi_day') || 5),
+        lender: fd.get('lender') || '',
+        interest_rate: Number(fd.get('interest_rate') || 0),
+        remaining_months: Number(fd.get('remaining_months') || 0),
+        remaining_principal: Number(fd.get('remaining_principal') || 0),
+      };
+      const res = await fetch('/api/emis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        renderOverview(data.overview);
+        e.target.reset();
+      }
+    });
+
+    // Salary modal
+    const modal = document.getElementById('salary-modal');
+    const salaryForm = document.getElementById('salary-form');
+    document.getElementById('open-salary-modal').addEventListener('click', () => {
+      if (currentData) {
+        salaryForm.month.value = currentData.state.month || '';
+        salaryForm.monthly_salary.value = currentData.state.monthly_salary ?? 0;
+        salaryForm.bank_balance.value = currentData.state.bank_balance ?? 0;
+        salaryForm.monthly_savings_target.value = currentData.state.monthly_savings_target ?? 0;
+      }
+      modal.classList.remove('hidden');
+      renderIcons();
+    });
+    ['close-salary-modal', 'cancel-salary-modal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', () => modal.classList.add('hidden'));
+    });
+    salaryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(salaryForm);
+      const res = await fetch('/api/salary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          month: fd.get('month'),
+          monthly_salary: Number(fd.get('monthly_salary')),
+          bank_balance: Number(fd.get('bank_balance')),
+          monthly_savings_target: Number(fd.get('monthly_savings_target')),
+        }),
+      });
+      if (res.ok) {
+        renderOverview(await res.json());
+        modal.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('reset-mock-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/reset-mock', { method: 'POST' });
+      if (res.ok) renderOverview(await res.json());
+    });
+
+    // Chat logic
+    const chatMessages = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+    const chatSendBtn = document.getElementById('chat-send-btn');
+
+    function appendMessage(role, content, toolCalls = []) {
+      const wrap = document.createElement('div');
+      if (role === 'user') {
+        wrap.className = 'flex justify-end';
+        wrap.innerHTML = `<div class="bg-ink text-white rounded-2xl rounded-tr-md px-4 py-2.5 text-sm max-w-xl">${escapeHtml(content)}</div>`;
+      } else {
+        const toolsHtml = toolCalls.length
+          ? `<div class="flex flex-wrap gap-1.5 mb-2">${toolCalls.map(t => `<span class="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-line text-muted"><i data-lucide="wrench" class="w-3 h-3"></i>${escapeHtml(t.name)}</span>`).join('')}</div>`
+          : '';
+        wrap.className = 'flex gap-3';
+        wrap.innerHTML = `
+          <div class="w-7 h-7 rounded-lg bg-slate-100 text-ink flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-canvas border border-line rounded-2xl rounded-tl-md px-4 py-3 text-sm max-w-2xl prose-mini">
+            ${toolsHtml}
+            ${renderMiniMarkdown(content)}
+          </div>`;
+      }
+      chatMessages.appendChild(wrap);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      renderIcons();
+    }
+
+    async function sendChat(text) {
+      const msg = text.trim();
+      if (!msg) return;
+      appendMessage('user', msg);
+      chatInput.value = '';
+      chatSendBtn.disabled = true;
+
+      const thinking = document.createElement('div');
+      thinking.className = 'flex gap-3 text-xs text-muted items-center pl-10';
+      thinking.textContent = 'Thinking & calling tools...';
+      chatMessages.appendChild(thinking);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg }),
+        });
+        const data = await res.json();
+        thinking.remove();
+        if (!res.ok) {
+          appendMessage('assistant', `Error: ${data.detail || 'Request failed'}`);
+        } else {
+          appendMessage('assistant', data.reply, data.tool_calls || []);
+          if (data.state_updated && data.overview) {
+            renderOverview(data.overview);
+          }
+        }
+      } catch (err) {
+        thinking.remove();
+        appendMessage('assistant', `Network error: ${err.message}`);
+      } finally {
+        chatSendBtn.disabled = false;
+        chatInput.focus();
+      }
+    }
+
+    function askAgentPreset(promptText) {
+      openTab('agent');
+      sendChat(promptText);
+    }
+
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendChat(chatInput.value);
+    });
+
+    document.getElementById('reset-chat-btn').addEventListener('click', async () => {
+      await fetch('/api/chat/reset', { method: 'POST' });
+      chatMessages.innerHTML = '';
+      appendMessage('assistant', 'Started a fresh chat. Ask me anything about your monthly settlement, expenses, EMIs, or Zerodha portfolio.');
+    });
+
+    // Voice input via Web Speech API (zero-cost, browser-native)
+    const micBtn = document.getElementById('mic-btn');
+    const micStatus = document.getElementById('mic-status');
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+    let baseInputText = '';
+
+    function setMicUI(listening, statusText = '') {
+      isListening = listening;
+      micBtn.classList.toggle('mic-recording', listening);
+      micBtn.innerHTML = listening
+        ? '<i data-lucide="mic-off" class="w-4 h-4"></i>'
+        : '<i data-lucide="mic" class="w-4 h-4"></i>';
+      if (statusText) {
+        micStatus.textContent = statusText;
+        micStatus.classList.remove('hidden');
+      } else {
+        micStatus.textContent = '';
+        micStatus.classList.add('hidden');
+      }
+      renderIcons();
+    }
+
+    if (!SpeechRecognition) {
+      micBtn.title = 'Voice input is not supported in this browser (try Chrome, Edge, or Safari)';
+      micBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      micBtn.addEventListener('click', () => {
+        setMicUI(false, 'Voice input requires Chrome, Edge, or Safari.');
+        setTimeout(() => setMicUI(false, ''), 3500);
+      });
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      recognition.onstart = () => {
+        baseInputText = chatInput.value.trim();
+        setMicUI(true, 'Listening... speak now (click mic to stop)');
+      };
+
+      recognition.onresult = (event) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        chatInput.value = [baseInputText, transcript.trim()].filter(Boolean).join(' ');
+      };
+
+      recognition.onerror = (event) => {
+        const msg = event.error === 'not-allowed'
+          ? 'Microphone permission denied. Allow mic access in browser settings.'
+          : `Voice input error: ${event.error}`;
+        setMicUI(false, msg);
+        setTimeout(() => setMicUI(false, ''), 4000);
+      };
+
+      recognition.onend = () => {
+        if (isListening) {
+          setMicUI(false, '');
+          chatInput.focus();
+        }
+      };
+
+      micBtn.addEventListener('click', () => {
+        if (isListening) {
+          recognition.stop();
+          setMicUI(false, '');
+        } else {
+          try {
+            recognition.start();
+          } catch (err) {
+            setMicUI(false, 'Could not start microphone.');
+          }
+        }
+      });
+    }
+
+    function toggleModeSwitch() {
+      const btn = document.getElementById('mode-switch');
+      if (btn) btn.setAttribute('aria-checked', 'true');
+      document.body.classList.add('page-leaving');
+      setTimeout(() => { window.location.href = '/minimal'; }, 220);
+    }
+
+    // Smooth arrival transition
+    document.body.classList.add('page-arrive');
+
+    // Boot
+    fetchOverview();
+    window.addEventListener('DOMContentLoaded', renderIcons);
+    window.addEventListener('load', renderIcons);
+  </script>
+</body>
+</html>
