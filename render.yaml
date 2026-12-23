@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: pocket-pilot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DEMO_MODE
+        value: "true"
+      - key: WORKSPACE_ID
+        value: "demo"
+      - key: GEMINI_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

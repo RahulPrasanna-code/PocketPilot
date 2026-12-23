@@ -16,6 +16,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from zerodha import DEFAULT_SNAPSHOT_PATH, load_cached_snapshot
+from db_supabase import (
+    is_supabase_enabled,
+    sb_list_undo,
+    sb_load_state,
+    sb_pop_undo,
+    sb_push_undo,
+    sb_save_state,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -137,7 +145,131 @@ def default_mock_state() -> Dict[str, Any]:
     }
 
 
+def storage_backend_name() -> str:
+    return "supabase" if is_supabase_enabled() else "local_json"
+
+
+def is_demo_mode() -> bool:
+    import os
+    return os.getenv("DEMO_MODE", "false").strip().lower() in {"1", "true", "yes"}
+
+
+def demo_zerodha_snapshot() -> Dict[str, Any]:
+    """Synthetic Zerodha portfolio used when DEMO_MODE=true on public showcase."""
+    return {
+        "synced_at_utc": datetime.now(timezone.utc).isoformat(),
+        "demo": True,
+        "summary": {
+            "total_invested": 125000.0,
+            "total_current": 134850.0,
+            "total_pnl": 9850.0,
+            "available_cash": 12400.0,
+            "active_monthly_sip_total": 10000.0,
+            "all_prices_available": True,
+        },
+        "equity_holdings": {
+            "count": 2,
+            "total_invested": 55000.0,
+            "total_current": 59950.0,
+            "total_pnl": 4950.0,
+            "items": [
+                {
+                    "tradingsymbol": "INFY",
+                    "exchange": "NSE",
+                    "quantity": 20,
+                    "average_price": 1500.0,
+                    "last_price": 1625.0,
+                    "invested_value": 30000.0,
+                    "current_value": 32500.0,
+                    "pnl": 2500.0,
+                },
+                {
+                    "tradingsymbol": "HDFCBANK",
+                    "exchange": "NSE",
+                    "quantity": 15,
+                    "average_price": 1666.67,
+                    "last_price": 1830.0,
+                    "invested_value": 25000.0,
+                    "current_value": 27450.0,
+                    "pnl": 2450.0,
+                },
+            ],
+        },
+        "mutual_fund_holdings": {
+            "count": 2,
+            "total_invested": 70000.0,
+            "total_current": 74900.0,
+            "total_pnl": 4900.0,
+            "all_prices_available": True,
+            "items": [
+                {
+                    "fund": "Sample Nifty 50 Index Fund - Direct Growth",
+                    "tradingsymbol": "DEMO_NIFTY50",
+                    "folio": "DEMO001",
+                    "quantity": 200.0,
+                    "average_price": 200.0,
+                    "last_price": 216.0,
+                    "nav_date": "Demo",
+                    "nav_source": "DEMO",
+                    "invested_value": 40000.0,
+                    "current_value": 43200.0,
+                    "pnl": 3200.0,
+                    "price_available": True,
+                },
+                {
+                    "fund": "Sample Flexi Cap Fund - Direct Growth",
+                    "tradingsymbol": "DEMO_FLEXICAP",
+                    "folio": "DEMO002",
+                    "quantity": 300.0,
+                    "average_price": 100.0,
+                    "last_price": 105.67,
+                    "nav_date": "Demo",
+                    "nav_source": "DEMO",
+                    "invested_value": 30000.0,
+                    "current_value": 31700.0,
+                    "pnl": 1700.0,
+                    "price_available": True,
+                },
+            ],
+        },
+        "mutual_fund_sips": {
+            "count": 2,
+            "active_monthly_total": 10000.0,
+            "items": [
+                {
+                    "fund": "Sample Nifty 50 Index Fund - Direct Growth",
+                    "tradingsymbol": "DEMO_NIFTY50",
+                    "status": "ACTIVE",
+                    "frequency": "monthly",
+                    "instalment_amount": 6000.0,
+                    "instalment_day": 5,
+                },
+                {
+                    "fund": "Sample Flexi Cap Fund - Direct Growth",
+                    "tradingsymbol": "DEMO_FLEXICAP",
+                    "status": "ACTIVE",
+                    "frequency": "monthly",
+                    "instalment_amount": 4000.0,
+                    "instalment_day": 10,
+                },
+            ],
+        },
+    }
+
+
+def get_active_zerodha_snapshot() -> Optional[Dict[str, Any]]:
+    if is_demo_mode():
+        return demo_zerodha_snapshot()
+    return load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+
+
 def load_state() -> Dict[str, Any]:
+    if is_supabase_enabled():
+        data = sb_load_state()
+        if data is None:
+            data = default_mock_state()
+            sb_save_state(data)
+        return data
     if not STATE_PATH.exists():
         state = default_mock_state()
         save_state(state)
@@ -146,8 +278,10 @@ def load_state() -> Dict[str, Any]:
 
 
 def save_state(state: Dict[str, Any]) -> Dict[str, Any]:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
     state["updated_at_utc"] = datetime.now(timezone.utc).isoformat()
+    if is_supabase_enabled():
+        return sb_save_state(state)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = STATE_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
     tmp.replace(STATE_PATH)
@@ -178,6 +312,9 @@ def _save_history(history: List[Dict[str, Any]]) -> None:
 
 
 def _push_undo_snapshot(state: Dict[str, Any], action: str) -> None:
+    if is_supabase_enabled():
+        sb_push_undo(action, copy.deepcopy(state), max_history=MAX_UNDO_HISTORY)
+        return
     history = _load_history()
     history.append(
         {
@@ -191,6 +328,16 @@ def _push_undo_snapshot(state: Dict[str, Any], action: str) -> None:
 
 def undo_last_state_change() -> Optional[Dict[str, Any]]:
     """Restore the most recent saved state snapshot from the undo stack."""
+    if is_supabase_enabled():
+        entry = sb_pop_undo()
+        if entry is None:
+            return None
+        save_state(entry["state"])
+        return {
+            "undone_action": entry.get("action", "Last change"),
+            "saved_at_utc": entry.get("saved_at_utc"),
+            "remaining_undo_steps": entry.get("remaining_undo_steps", 0),
+        }
     history = _load_history()
     if not history:
         return None
@@ -205,6 +352,8 @@ def undo_last_state_change() -> Optional[Dict[str, Any]]:
 
 
 def get_undo_history_summary(limit: int = 5) -> List[Dict[str, Any]]:
+    if is_supabase_enabled():
+        return sb_list_undo(limit=limit)
     history = _load_history()
     return [
         {"action": h.get("action"), "saved_at_utc": h.get("saved_at_utc")}
@@ -933,7 +1082,7 @@ def calculate_settlement(
 ) -> Dict[str, Any]:
     """Deterministically compute monthly cashflow settlement (+ surplus / - deficit)."""
     s = copy.deepcopy(state if state is not None else load_state())
-    snap = zerodha_snapshot if zerodha_snapshot is not None else load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+    snap = zerodha_snapshot if zerodha_snapshot is not None else get_active_zerodha_snapshot()
 
     salary = float(s.get("monthly_salary") or 0.0)
     month_str = str(s.get("month") or "")

@@ -8,11 +8,13 @@ from zerodha import DEFAULT_SNAPSHOT_PATH, load_cached_snapshot
 
 
 def _require_snapshot() -> Dict[str, Any]:
-    snapshot = load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+    from storage import get_active_zerodha_snapshot
+
+    snapshot = get_active_zerodha_snapshot()
     if not snapshot:
         raise FileNotFoundError(
             "No cached Zerodha snapshot found at data/zerodha_snapshot.json. "
-            "Run `python3 sync_zerodha.py` first."
+            "Run `python3 sync_zerodha.py` first (or set DEMO_MODE=true)."
         )
     return snapshot
 

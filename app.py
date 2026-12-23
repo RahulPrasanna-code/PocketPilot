@@ -24,11 +24,14 @@ from storage import (
     delete_emi_item,
     delete_expense_item,
     delete_goal_item,
+    get_active_zerodha_snapshot,
     get_undo_history_summary,
+    is_demo_mode,
     list_goals,
     load_state,
     propose_savings_plans,
     reset_mock_state,
+    storage_backend_name,
     sync_due_emis_for_month,
     undo_last_state_change,
     update_salary_settings,
@@ -57,7 +60,7 @@ def _get_agent() -> tuple:
 def _build_overview() -> Dict[str, Any]:
     auto_posted = sync_due_emis_for_month()
     state = load_state()
-    zerodha_snapshot = load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+    zerodha_snapshot = get_active_zerodha_snapshot()
     settlement = calculate_settlement(state, zerodha_snapshot)
     return {
         "settlement": settlement,
@@ -68,6 +71,8 @@ def _build_overview() -> Dict[str, Any]:
         "proposed_plans": propose_savings_plans(state, zerodha_snapshot),
         "undo_history": get_undo_history_summary(limit=5),
         "auto_posted_emis": auto_posted,
+        "storage_backend": storage_backend_name(),
+        "demo_mode": is_demo_mode(),
     }
 
 
