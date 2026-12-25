@@ -394,6 +394,7 @@ def _emi_due_date_for_month(month_str: str, emi_day: int) -> Optional[date_cls]:
 
 def sync_due_emis_for_month(
     reference_date: Optional[date_cls] = None,
+    state: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Auto-log or sync active EMIs whose due date in state['month'] has passed.
 
@@ -401,7 +402,7 @@ def sync_due_emis_for_month(
     and removes it if its due date was moved into the future.
     Returns the list of newly posted expense entries.
     """
-    state = load_state()
+    state = state if state is not None else load_state()
     today = reference_date or date_cls.today()
     month_str = str(state.get("month") or today.strftime("%Y-%m"))
     expenses = state.setdefault("expenses", [])
@@ -705,9 +706,9 @@ def _enrich_goal(goal: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def list_goals() -> List[Dict[str, Any]]:
-    state = load_state()
-    return [_enrich_goal(g) for g in state.get("goals", [])]
+def list_goals(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    s = state if state is not None else load_state()
+    return [_enrich_goal(g) for g in s.get("goals", [])]
 
 
 def add_goal_item(

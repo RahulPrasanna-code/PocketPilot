@@ -11,6 +11,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Reuse TCP/TLS connections across Supabase REST calls (huge latency win)
+_SESSION = requests.Session()
+
 
 def _config() -> tuple[str, str, str]:
     url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
@@ -41,7 +44,7 @@ def _headers(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
 
 def sb_load_state() -> Optional[Dict[str, Any]]:
     url, _, workspace_id = _config()
-    resp = requests.get(
+    resp = _SESSION.get(
         f"{url}/rest/v1/app_state",
         headers=_headers(),
         params={"id": f"eq.{workspace_id}", "select": "data", "limit": "1"},
@@ -61,7 +64,7 @@ def sb_save_state(state: Dict[str, Any]) -> Dict[str, Any]:
         "data": state,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    resp = requests.post(
+    resp = _SESSION.post(
         f"{url}/rest/v1/app_state",
         headers=_headers({"Prefer": "resolution=merge-duplicates,return=minimal"}),
         json=payload,
@@ -79,7 +82,7 @@ def sb_push_undo(action: str, state: Dict[str, Any], max_history: int = 20) -> N
         "state": state,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
-    resp = requests.post(
+    resp = _SESSION.post(
         f"{url}/rest/v1/undo_history",
         headers=_headers({"Prefer": "return=minimal"}),
         json=payload,
@@ -89,7 +92,7 @@ def sb_push_undo(action: str, state: Dict[str, Any], max_history: int = 20) -> N
 
     # Best-effort trim beyond max_history
     try:
-        old_resp = requests.get(
+        old_resp = _SESSION.get(
             f"{url}/rest/v1/undo_history",
             headers=_headers(),
             params={
@@ -103,7 +106,7 @@ def sb_push_undo(action: str, state: Dict[str, Any], max_history: int = 20) -> N
         )
         if old_resp.ok:
             for row in old_resp.json():
-                requests.delete(
+                _SESSION.delete(
                     f"{url}/rest/v1/undo_history",
                     headers=_headers(),
                     params={"id": f"eq.{row['id']}"},
@@ -115,7 +118,7 @@ def sb_push_undo(action: str, state: Dict[str, Any], max_history: int = 20) -> N
 
 def sb_pop_undo() -> Optional[Dict[str, Any]]:
     url, _, workspace_id = _config()
-    resp = requests.get(
+    resp = _SESSION.get(
         f"{url}/rest/v1/undo_history",
         headers=_headers(),
         params={
@@ -132,7 +135,7 @@ def sb_pop_undo() -> Optional[Dict[str, Any]]:
         return None
     latest = rows[0]
 
-    del_resp = requests.delete(
+    del_resp = _SESSION.delete(
         f"{url}/rest/v1/undo_history",
         headers=_headers(),
         params={"id": f"eq.{latest['id']}"},
@@ -140,7 +143,7 @@ def sb_pop_undo() -> Optional[Dict[str, Any]]:
     )
     del_resp.raise_for_status()
 
-    count_resp = requests.get(
+    count_resp = _SESSION.get(
         f"{url}/rest/v1/undo_history",
         headers=_headers({"Prefer": "count=exact"}),
         params={"workspace_id": f"eq.{workspace_id}", "select": "id", "limit": "1"},
@@ -162,7 +165,7 @@ def sb_pop_undo() -> Optional[Dict[str, Any]]:
 
 def sb_list_undo(limit: int = 5) -> List[Dict[str, Any]]:
     url, _, workspace_id = _config()
-    resp = requests.get(
+    resp = _SESSION.get(
         f"{url}/rest/v1/undo_history",
         headers=_headers(),
         params={

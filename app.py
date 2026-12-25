@@ -182,8 +182,9 @@ def _get_agent() -> tuple:
 
 
 def _build_overview() -> Dict[str, Any]:
-    auto_posted = sync_due_emis_for_month()
+    # Load state once from DB instead of 3 separate round-trips
     state = load_state()
+    auto_posted = sync_due_emis_for_month(state=state)
     zerodha_snapshot = get_active_zerodha_snapshot()
     settlement = calculate_settlement(state, zerodha_snapshot)
     return {
@@ -191,7 +192,7 @@ def _build_overview() -> Dict[str, Any]:
         "state": state,
         "categories": EXPENSE_CATEGORIES,
         "zerodha": zerodha_snapshot,
-        "goals": list_goals(),
+        "goals": list_goals(state=state),
         "proposed_plans": propose_savings_plans(state, zerodha_snapshot),
         "undo_history": get_undo_history_summary(limit=5),
         "auto_posted_emis": auto_posted,
