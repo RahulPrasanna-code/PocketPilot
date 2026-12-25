@@ -84,6 +84,9 @@
             <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
             Edit Salary
           </button>
+          <button type="button" onclick="logoutOwner()" title="Lock & sign out" class="px-2.5 py-2 rounded-xl bg-white border border-line text-xs font-medium text-muted hover:text-ink hover:bg-canvas transition">
+            Lock
+          </button>
         </div>
       </header>
 
@@ -1319,6 +1322,11 @@
           }
         }
       });
+    }
+
+    async function logoutOwner() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
     }
 
     function toggleModeSwitch() {

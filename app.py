@@ -4,13 +4,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+import base64
+import hashlib
+import hmac
 import os
 import time
 from collections import defaultdict, deque
 from typing import Any, Deque, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
@@ -44,9 +47,91 @@ from zerodha import DEFAULT_SNAPSHOT_PATH, enrich_snapshot_with_amfi, load_cache
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_INDEX = BASE_DIR / "static" / "index.html"
 STATIC_MINIMAL = BASE_DIR / "static" / "minimal.html"
+STATIC_LOGIN = BASE_DIR / "static" / "login.html"
+
+SESSION_COOKIE_NAME = "pp_session"
+SESSION_TTL_SECONDS = 14 * 24 * 60 * 60  # 14 days
+PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/logout", "/api/auth/status", "/favicon.ico"}
+
+
+def _auth_required() -> bool:
+    return os.getenv("AUTH_REQUIRED", "true").strip().lower() not in {"0", "false", "no"}
+
+
+def _configured_password() -> str:
+    return os.getenv("APP_PASSWORD", "").strip()
+
+
+def _configured_username() -> str:
+    return os.getenv("APP_USERNAME", "").strip()
+
+
+def _session_secret() -> bytes:
+    secret = os.getenv("SESSION_SECRET", "").strip()
+    if secret:
+        return secret.encode("utf-8")
+    pw = _configured_password()
+    if not pw:
+        return b""
+    return hashlib.sha256(f"pocket-pilot-session:{pw}".encode("utf-8")).digest()
+
+
+def _create_session_token(username: str = "owner") -> str:
+    exp = int(time.time()) + SESSION_TTL_SECONDS
+    payload = f"{username}|{exp}".encode("utf-8")
+    sig = hmac.new(_session_secret(), payload, hashlib.sha256).digest()
+    return f"{base64.urlsafe_b64encode(payload).decode()}.{base64.urlsafe_b64encode(sig).decode()}"
+
+
+def _verify_session_token(token: str) -> bool:
+    secret = _session_secret()
+    if not token or not secret or "." not in token:
+        return False
+    try:
+        payload_b64, sig_b64 = token.split(".", 1)
+        payload = base64.urlsafe_b64decode(payload_b64.encode())
+        sig = base64.urlsafe_b64decode(sig_b64.encode())
+        expected = hmac.new(secret, payload, hashlib.sha256).digest()
+        if not hmac.compare_digest(sig, expected):
+            return False
+        _, exp_s = payload.decode("utf-8").rsplit("|", 1)
+        return int(exp_s) > int(time.time())
+    except Exception:
+        return False
+
+
+def _is_authenticated(request: Request) -> bool:
+    if not _auth_required():
+        return True
+    token = request.cookies.get(SESSION_COOKIE_NAME, "")
+    return _verify_session_token(token)
+
 
 app = FastAPI(title="Pocket Pilot — Personal Finance & Zerodha Assistant", version="0.1.0")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+
+@app.middleware("http")
+async def enforce_owner_auth(request: Request, call_next):
+    path = request.url.path
+    if not _auth_required() or path in PUBLIC_PATHS or path.startswith("/static/"):
+        return await call_next(request)
+
+    if not _configured_password():
+        # Fail closed so an unconfigured deployment is never accidentally public
+        if path.startswith("/api/"):
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "APP_PASSWORD is not set on the server. Configure APP_PASSWORD to unlock Pocket Pilot."},
+            )
+        return RedirectResponse(url="/login", status_code=302)
+
+    if not _is_authenticated(request):
+        if path.startswith("/api/"):
+            return JSONResponse(status_code=401, content={"detail": "Authentication required."})
+        return RedirectResponse(url="/login", status_code=302)
+
+    return await call_next(request)
 
 # Lazy-initialized single-session agent state (fine for lightweight local trial)
 _agent_bundle: Optional[tuple] = None
@@ -161,8 +246,65 @@ class PlanApplyRequest(BaseModel):
     allocations: List[Dict[str, Any]] = Field(..., min_length=1)
 
 
+class LoginRequest(BaseModel):
+    username: str = ""
+    password: str = Field(..., min_length=1)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
+
+
+@app.get("/login", include_in_schema=False)
+def login_page() -> FileResponse:
+    return FileResponse(STATIC_LOGIN)
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> Dict[str, Any]:
+    return {
+        "auth_required": _auth_required(),
+        "authenticated": _is_authenticated(request),
+        "username_required": bool(_configured_username()),
+        "configured": bool(_configured_password()),
+    }
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginRequest, request: Request, response: Response) -> Dict[str, Any]:
+    expected_pw = _configured_password()
+    if not expected_pw:
+        raise HTTPException(
+            status_code=503,
+            detail="APP_PASSWORD is not configured on the server.",
+        )
+    expected_user = _configured_username()
+    user_ok = True if not expected_user else hmac.compare_digest(payload.username.strip(), expected_user)
+    pw_ok = hmac.compare_digest(payload.password, expected_pw)
+    if not (user_ok and pw_ok):
+        raise HTTPException(status_code=401, detail="Invalid credentials.")
+
+    token = _create_session_token(expected_user or "owner")
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        path="/",
+    )
+    return {"ok": True}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response) -> Dict[str, Any]:
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"ok": True}
 
 
 @app.get("/", include_in_schema=False)

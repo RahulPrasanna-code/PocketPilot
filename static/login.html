@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — Pocket Pilot</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card fade-in">
+      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1.5rem;">
+        <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center font-semibold text-sm">P</div>
+        <div>
+          <div class="text-sm font-semibold tracking-tight leading-none">Pocket Pilot</div>
+          <div class="text-[11px] text-muted mt-0.5">Private Personal Finance Assistant</div>
+        </div>
+      </div>
+
+      <h1 class="text-lg font-semibold tracking-tight">Sign in</h1>
+      <p class="text-xs text-muted mt-1 mb-4">This instance is private to its owner. Self-host your own copy from GitHub anytime.</p>
+
+      <form id="login-form" class="space-y-3.5">
+        <div id="user-field" class="hidden">
+          <label class="text-xs font-medium text-muted">Username</label>
+          <input id="login-username" name="username" autocomplete="username" placeholder="owner" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-muted">Password</label>
+          <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password" class="mt-1 w-full px-3 py-2.5 rounded-xl border border-line text-sm focus:outline-none focus:ring-2 focus:ring-ink/10" />
+        </div>
+        <div id="login-error" class="hidden text-xs font-medium text-rose-600"></div>
+        <button id="login-btn" type="submit" class="w-full py-2.5 rounded-xl bg-ink text-white text-sm font-medium hover:bg-slate-800 disabled:opacity-50 transition">
+          Unlock Pocket Pilot
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (async () => {
+      try {
+        const r = await fetch('/api/auth/status');
+        if (r.ok) {
+          const d = await r.json();
+          if (d.authenticated) {
+            window.location.href = '/';
+            return;
+          }
+          if (d.username_required) {
+            document.getElementById('user-field').classList.remove('hidden');
+            document.getElementById('login-username').required = true;
+          }
+        }
+      } catch (_) {}
+    })();
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      const err = document.getElementById('login-error');
+      const password = document.getElementById('login-password').value;
+      const username = document.getElementById('login-username').value || '';
+
+      btn.disabled = true;
+      err.classList.add('hidden');
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          err.textContent = data.detail || 'Invalid password.';
+          err.classList.remove('hidden');
+        } else {
+          window.location.href = '/';
+        }
+      } catch (_) {
+        err.textContent = 'Network error. Please try again.';
+        err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

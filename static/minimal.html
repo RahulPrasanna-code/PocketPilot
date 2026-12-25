@@ -266,13 +266,16 @@
           <div class="text-[11px] text-muted mt-0.5">Minimalist Mode · Prototype</div>
         </div>
       </div>
-      <label class="mode-switch-wrap" title="Switch between Full and Minimal view">
-        <span>Full</span>
-        <button id="mode-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle Minimal mode" class="switch-track" onclick="toggleModeSwitch()">
-          <span class="switch-knob"></span>
-        </button>
-        <span class="is-on-label">Minimal</span>
-      </label>
+      <div style="display:flex;align-items:center;gap:0.65rem;">
+        <label class="mode-switch-wrap" title="Switch between Full and Minimal view">
+          <span>Full</span>
+          <button id="mode-switch" type="button" role="switch" aria-checked="true" aria-label="Toggle Minimal mode" class="switch-track" onclick="toggleModeSwitch()">
+            <span class="switch-knob"></span>
+          </button>
+          <span class="is-on-label">Minimal</span>
+        </label>
+        <button type="button" onclick="logoutOwner()" title="Lock & sign out" class="minimal-mode-link">Lock</button>
+      </div>
     </header>
 
     <!-- Hero Number -->
@@ -748,6 +751,11 @@
           try { mRec.start(); } catch (_) { setMinimalMic(false, 'Could not start microphone.'); }
         }
       });
+    }
+
+    async function logoutOwner() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
     }
 
     function toggleModeSwitch() {
