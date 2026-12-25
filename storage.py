@@ -20,9 +20,11 @@ from db_supabase import (
     is_supabase_enabled,
     sb_list_undo,
     sb_load_state,
+    sb_load_zerodha_snapshot,
     sb_pop_undo,
     sb_push_undo,
     sb_save_state,
+    sb_save_zerodha_snapshot,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -260,7 +262,26 @@ def demo_zerodha_snapshot() -> Dict[str, Any]:
 def get_active_zerodha_snapshot() -> Optional[Dict[str, Any]]:
     if is_demo_mode():
         return demo_zerodha_snapshot()
+    if is_supabase_enabled():
+        try:
+            snap = sb_load_zerodha_snapshot()
+            if snap:
+                return snap
+        except Exception:
+            pass
     return load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+
+
+def save_active_zerodha_snapshot(snapshot: Dict[str, Any]) -> None:
+    if is_supabase_enabled():
+        sb_save_zerodha_snapshot(snapshot)
+    try:
+        DEFAULT_SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = DEFAULT_SNAPSHOT_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+        tmp.replace(DEFAULT_SNAPSHOT_PATH)
+    except Exception:
+        pass
 
 
 def load_state() -> Dict[str, Any]:

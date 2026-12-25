@@ -37,12 +37,19 @@ from storage import (
     load_state,
     propose_savings_plans,
     reset_mock_state,
+    save_active_zerodha_snapshot,
     storage_backend_name,
     sync_due_emis_for_month,
     undo_last_state_change,
     update_salary_settings,
 )
-from zerodha import DEFAULT_SNAPSHOT_PATH, enrich_snapshot_with_amfi, load_cached_snapshot
+from zerodha import (
+    DEFAULT_SNAPSHOT_PATH,
+    ZerodhaClient,
+    ZerodhaConfig,
+    enrich_snapshot_with_amfi,
+    load_cached_snapshot,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_INDEX = BASE_DIR / "static" / "index.html"
@@ -435,32 +442,62 @@ def undo_last() -> Dict[str, Any]:
     return {"undone": result, "overview": _build_overview()}
 
 
+@app.get("/api/zerodha/connect")
+def zerodha_connect(request: Request) -> Dict[str, Any]:
+    """Return the Zerodha Kite OAuth login URL so the user can connect in-browser."""
+    try:
+        config = ZerodhaConfig.from_env()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{exc} Add KITE_API_KEY and KITE_API_SECRET to your environment variables.",
+        )
+    client = ZerodhaClient(config)
+    base_url = str(request.base_url).rstrip("/")
+    suggested_redirect = f"{base_url}/callback"
+    return {
+        "login_url": client.login_url(),
+        "configured_redirect_url": config.redirect_url,
+        "suggested_redirect_url": suggested_redirect,
+    }
+
+
+@app.get("/callback", include_in_schema=False)
+@app.get("/api/zerodha/callback", include_in_schema=False)
+def zerodha_callback(
+    request_token: Optional[str] = None,
+    status: Optional[str] = None,
+) -> RedirectResponse:
+    """Handle Zerodha Kite OAuth redirect and sync the read-only portfolio snapshot."""
+    if status != "success" or not request_token:
+        return RedirectResponse(url="/?zerodha=failed", status_code=302)
+    try:
+        config = ZerodhaConfig.from_env()
+        client = ZerodhaClient(config)
+        client.create_session(request_token)
+        snapshot = client.fetch_portfolio_snapshot()
+        save_active_zerodha_snapshot(snapshot)
+    except Exception:
+        return RedirectResponse(url="/?zerodha=error", status_code=302)
+    return RedirectResponse(url="/?zerodha=connected", status_code=302)
+
+
 @app.post("/api/zerodha/refresh-navs")
 def refresh_zerodha_navs() -> Dict[str, Any]:
-    import json
-
-    if is_demo_mode():
-        return {
-            "updated_count": 0,
-            "demo_mode": True,
-            "message": "Demo mode uses sample Zerodha data — no live NAV refresh needed.",
-            "overview": _build_overview(),
-        }
-
-    snapshot = load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
+    snapshot = get_active_zerodha_snapshot()
     if not snapshot:
         raise HTTPException(
             status_code=404,
-            detail="No Zerodha snapshot found. Run `python3 sync_zerodha.py` first.",
+            detail="Zerodha is not connected yet. Click Connect Zerodha to sync your portfolio.",
         )
+    if snapshot.get("demo"):
+        return {"updated_count": 0, "overview": _build_overview()}
     try:
         updated_snapshot, count = enrich_snapshot_with_amfi(snapshot)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"AMFI NAV fetch failed: {exc}")
 
-    tmp = DEFAULT_SNAPSHOT_PATH.with_suffix(".tmp")
-    tmp.write_text(json.dumps(updated_snapshot, indent=2), encoding="utf-8")
-    tmp.replace(DEFAULT_SNAPSHOT_PATH)
+    save_active_zerodha_snapshot(updated_snapshot)
     return {"updated_count": count, "overview": _build_overview()}
 
 

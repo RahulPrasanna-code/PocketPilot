@@ -181,3 +181,35 @@ def sb_list_undo(limit: int = 5) -> List[Dict[str, Any]]:
         {"action": r.get("action"), "saved_at_utc": r.get("created_at")}
         for r in resp.json()
     ]
+
+
+def sb_load_zerodha_snapshot() -> Optional[Dict[str, Any]]:
+    url, _, workspace_id = _config()
+    resp = _SESSION.get(
+        f"{url}/rest/v1/zerodha_snapshots",
+        headers=_headers(),
+        params={"id": f"eq.{workspace_id}", "select": "data", "limit": "1"},
+        timeout=12,
+    )
+    resp.raise_for_status()
+    rows = resp.json()
+    if not rows:
+        return None
+    return rows[0].get("data")
+
+
+def sb_save_zerodha_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    url, _, workspace_id = _config()
+    payload = {
+        "id": workspace_id,
+        "data": snapshot,
+        "synced_at": datetime.now(timezone.utc).isoformat(),
+    }
+    resp = _SESSION.post(
+        f"{url}/rest/v1/zerodha_snapshots",
+        headers=_headers({"Prefer": "resolution=merge-duplicates,return=minimal"}),
+        json=payload,
+        timeout=12,
+    )
+    resp.raise_for_status()
+    return snapshot

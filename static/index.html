@@ -440,6 +440,20 @@
 
         <!-- ZERODHA TAB -->
         <section id="tab-zerodha" class="hidden space-y-6 fade-in">
+          <!-- Connect Zerodha banner (shown when no snapshot exists) -->
+          <div id="z-connect-card" class="hidden card p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="text-sm font-semibold text-ink">Zerodha is not connected</div>
+              <p class="text-xs text-muted mt-1">
+                Connect your Kite Connect Personal account (read-only) to sync equity holdings, Coin mutual funds, active SIPs, and cash balance.
+              </p>
+              <div id="z-connect-msg" class="hidden text-xs font-medium text-rose-600 mt-2"></div>
+            </div>
+            <button type="button" onclick="connectZerodha()" class="px-4 py-2.5 rounded-xl bg-ink text-white text-xs font-medium hover:bg-slate-800 transition whitespace-nowrap shrink-0">
+              Connect Zerodha →
+            </button>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="card p-5">
               <div class="text-xs font-medium text-muted">Total Invested</div>
@@ -474,9 +488,14 @@
                 <h2 class="text-sm font-semibold">Mutual Fund Holdings (Coin)</h2>
                 <p id="z-mf-status" class="text-[11px] text-muted mt-0.5">Live NAVs via AMFI public feed</p>
               </div>
-              <button id="refresh-navs-btn" onclick="refreshAmfiNavs()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-line text-xs font-medium text-ink hover:bg-canvas transition">
-                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh NAVs
-              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="connectZerodha()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-line text-xs font-medium text-muted hover:text-ink hover:bg-canvas transition">
+                  Reconnect
+                </button>
+                <button id="refresh-navs-btn" onclick="refreshAmfiNavs()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-line text-xs font-medium text-ink hover:bg-canvas transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh NAVs
+                </button>
+              </div>
             </div>
             <div id="z-mf-container"></div>
           </div>
@@ -924,6 +943,12 @@
       }
 
       // Zerodha tab
+      const connectCard = document.getElementById('z-connect-card');
+      const connectMsg = document.getElementById('z-connect-msg');
+      if (connectCard) {
+        connectCard.classList.toggle('hidden', Boolean(z));
+        if (connectMsg && z) connectMsg.classList.add('hidden');
+      }
       const zInvested = Number(zs.total_invested || 0);
       const zHasCurrent = zs.total_current !== null && zs.total_current !== undefined;
       const zCurrent = zHasCurrent ? Number(zs.total_current) : null;
@@ -978,6 +1003,29 @@
       renderIcons();
     }
 
+    async function connectZerodha() {
+      const msgEl = document.getElementById('z-connect-msg');
+      const statusEl = document.getElementById('z-mf-status');
+      const setErr = (txt) => {
+        if (msgEl) {
+          msgEl.textContent = txt;
+          msgEl.classList.remove('hidden');
+        }
+        if (statusEl) statusEl.textContent = txt;
+      };
+      try {
+        const res = await fetch('/api/zerodha/connect');
+        const data = await res.json();
+        if (!res.ok) {
+          setErr(data.detail || 'Could not start Zerodha login.');
+          return;
+        }
+        window.location.href = data.login_url;
+      } catch (err) {
+        setErr(`Error: ${err.message}`);
+      }
+    }
+
     async function refreshAmfiNavs() {
       const btn = document.getElementById('refresh-navs-btn');
       const status = document.getElementById('z-mf-status');
@@ -990,7 +1038,7 @@
           status.textContent = data.detail || 'Failed to refresh NAVs.';
         } else {
           renderOverview(data.overview);
-          status.textContent = data.message || `Updated ${data.updated_count} mutual fund(s) from AMFI.`;
+          status.textContent = `Updated ${data.updated_count} mutual fund(s) from AMFI.`;
         }
       } catch (err) {
         status.textContent = `Error: ${err.message}`;
@@ -1338,6 +1386,19 @@
 
     // Smooth arrival transition
     document.body.classList.add('page-arrive');
+
+    // Handle redirect back from Zerodha OAuth callback
+    const zParam = new URLSearchParams(window.location.search).get('zerodha');
+    if (zParam) {
+      openTab('zerodha');
+      const statusEl = document.getElementById('z-mf-status');
+      if (statusEl) {
+        statusEl.textContent = zParam === 'connected'
+          ? 'Zerodha synced successfully!'
+          : 'Zerodha connection failed or was cancelled. Please try again.';
+      }
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
 
     // Boot
     fetchOverview();

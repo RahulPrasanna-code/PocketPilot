@@ -611,7 +611,14 @@
             <strong class="num whitespace-nowrap">${fmt(sp.instalment_amount)}/mo</strong>
           </div>
         `).join('');
-        bodyEl.innerHTML = `
+        bodyEl.innerHTML = !z || !z.synced_at_utc
+          ? `<div style="text-align:center;padding:1.25rem 0;">
+              <div class="font-semibold text-ink">Zerodha is not connected</div>
+              <p class="text-xs text-muted mt-1 mb-4">Connect your Kite Connect Personal account (read-only) to sync your holdings, mutual funds, and SIPs.</p>
+              <button type="button" onclick="connectZerodhaMinimal()" class="px-4 py-2 rounded-xl bg-ink text-white text-xs font-medium hover:bg-slate-800 transition">Connect Zerodha →</button>
+              <div id="m-z-err" class="hidden text-xs font-medium text-rose-600 mt-3"></div>
+            </div>`
+          : `
           <div class="detail-row"><span>Total Invested</span><strong class="num">${fmt(zInv, 2)}</strong></div>
           <div class="detail-row"><span>Current Value</span><strong class="num">${zs.total_current != null ? fmt(zs.total_current, 2) : 'N/A'}</strong></div>
           <div class="detail-row"><span>Total P&amp;L</span><strong class="num ${zPnl != null && zPnl >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${zPnl != null ? `${zPnl >= 0 ? '+' : ''}${fmt(zPnl, 2)}${zPct != null ? ` (${zPnl >= 0 ? '+' : ''}${zPct.toFixed(2)}%)` : ''}` : 'N/A'}</strong></div>
@@ -642,6 +649,27 @@
       }
 
       document.getElementById('detail-backdrop').classList.remove('hidden');
+    }
+
+    async function connectZerodhaMinimal() {
+      const errEl = document.getElementById('m-z-err');
+      try {
+        const res = await fetch('/api/zerodha/connect');
+        const data = await res.json();
+        if (!res.ok) {
+          if (errEl) {
+            errEl.textContent = data.detail || 'Could not start Zerodha login.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+        window.location.href = data.login_url;
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = `Error: ${err.message}`;
+          errEl.classList.remove('hidden');
+        }
+      }
     }
 
     async function load() {
