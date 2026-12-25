@@ -439,6 +439,14 @@ def undo_last() -> Dict[str, Any]:
 def refresh_zerodha_navs() -> Dict[str, Any]:
     import json
 
+    if is_demo_mode():
+        return {
+            "updated_count": 0,
+            "demo_mode": True,
+            "message": "Demo mode uses sample Zerodha data — no live NAV refresh needed.",
+            "overview": _build_overview(),
+        }
+
     snapshot = load_cached_snapshot(DEFAULT_SNAPSHOT_PATH)
     if not snapshot:
         raise HTTPException(

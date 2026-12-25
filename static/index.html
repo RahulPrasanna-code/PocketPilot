@@ -990,7 +990,7 @@
           status.textContent = data.detail || 'Failed to refresh NAVs.';
         } else {
           renderOverview(data.overview);
-          status.textContent = `Updated ${data.updated_count} mutual fund(s) from AMFI.`;
+          status.textContent = data.message || `Updated ${data.updated_count} mutual fund(s) from AMFI.`;
         }
       } catch (err) {
         status.textContent = `Error: ${err.message}`;
