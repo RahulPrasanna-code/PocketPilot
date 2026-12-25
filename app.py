@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+import os
+import time
+from collections import defaultdict, deque
+from typing import Any, Deque, Dict, List, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
@@ -48,6 +51,42 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 # Lazy-initialized single-session agent state (fine for lightweight local trial)
 _agent_bundle: Optional[tuple] = None
 _chat_history: List[BaseMessage] = [SystemMessage(content=SYSTEM_PROMPT)]
+
+# Lightweight per-IP rate limiter for DEMO_MODE (protects shared Gemini quota)
+DEMO_CHAT_LIMIT = max(1, int(os.getenv("DEMO_CHAT_LIMIT_PER_IP", "5")))
+DEMO_CHAT_WINDOW_SECONDS = max(60, int(os.getenv("DEMO_CHAT_WINDOW_SECONDS", "86400")))
+_demo_chat_hits: Dict[str, Deque[float]] = defaultdict(deque)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _check_demo_rate_limit(request: Request) -> Optional[int]:
+    """Enforce per-IP limit only in DEMO_MODE. Returns remaining requests or None."""
+    if not is_demo_mode():
+        return None
+    ip = _client_ip(request)
+    now = time.time()
+    cutoff = now - DEMO_CHAT_WINDOW_SECONDS
+    hits = _demo_chat_hits[ip]
+    while hits and hits[0] <= cutoff:
+        hits.popleft()
+    if len(hits) >= DEMO_CHAT_LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"Demo limit reached ({DEMO_CHAT_LIMIT} AI requests per IP per day). "
+                "Self-host Pocket Pilot from GitHub with your own Gemini API key for unlimited use!"
+            ),
+        )
+    hits.append(now)
+    return DEMO_CHAT_LIMIT - len(hits)
 
 
 def _get_agent() -> tuple:
@@ -282,7 +321,9 @@ def reset_chat() -> Dict[str, Any]:
 
 
 @app.post("/api/chat")
-def chat(payload: ChatRequest) -> Dict[str, Any]:
+def chat(payload: ChatRequest, request: Request) -> Dict[str, Any]:
+    remaining_demo = _check_demo_rate_limit(request)
+
     try:
         llm_with_tools, tool_map, model_name = _get_agent()
     except Exception as exc:
@@ -301,10 +342,13 @@ def chat(payload: ChatRequest) -> Dict[str, Any]:
         _chat_history.pop()
         raise HTTPException(status_code=500, detail=str(exc))
 
-    return {
+    result: Dict[str, Any] = {
         "reply": reply,
         "tool_calls": tool_calls,
         "state_updated": state_updated,
         "model": model_name,
         "overview": _build_overview() if state_updated else None,
     }
+    if remaining_demo is not None:
+        result["demo_requests_remaining"] = remaining_demo
+    return result

@@ -10,6 +10,8 @@ services:
         value: "3.12.8"
       - key: DEMO_MODE
         value: "true"
+      - key: DEMO_CHAT_LIMIT_PER_IP
+        value: "5"
       - key: WORKSPACE_ID
         value: "demo"
       - key: GEMINI_MODEL
